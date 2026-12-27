@@ -19,43 +19,59 @@ const safe = (s) => String(s || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').repla
 
 // ── CLI 찾기 ──
 const onPath = (n) => (process.env.PATH || '').split(path.delimiter).map((d) => path.join(d, n)).find((f) => { try { return fs.statSync(f).isFile(); } catch { return false; } });
+const given = (k) => (fs.existsSync(process.env[k]) ? process.env[k] : undefined); // 시험용으로 위치를 직접 지정할 때
+function findPkg(id, exe) { // winget 으로 방금 설치한 것은 켜져 있는 앱의 PATH 에 아직 없다
+  const W = path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WinGet'), ls = (d) => { try { return fs.readdirSync(d).map((x) => path.join(d, x)); } catch { return []; } }, link = path.join(W, 'Links', exe); if (fs.existsSync(link)) return link;
+  return ls(path.join(W, 'Packages')).filter((d) => path.basename(d).startsWith(id + '_')).flatMap(ls).filter((f) => /\.exe$/i.test(f)).map((f) => [fs.statSync(f).size, f]).sort((a, b) => b[0] - a[0])[0]?.[1];
+}
+function findAgy() { if (process.env.AGY_BIN) return given('AGY_BIN'); const d = path.join(process.env.LOCALAPPDATA || '', 'agy', 'bin', 'agy.exe'); return onPath('agy.exe') || onPath('agy') || (fs.existsSync(d) ? d : findPkg(TOOLS.agy.pkg, 'agy.exe')); }
+const TOOLS = { claude: { pkg: 'Anthropic.ClaudeCode', login: ['auth', 'login', '--claudeai'], find: findClaude }, agy: { pkg: 'Google.AntigravityCLI', login: ['login'], find: findAgy }, codex: { pkg: 'OpenAI.Codex', login: ['login'], find: findCodex } };
 function findClaude() {
-  if (process.env.CLAUDE_BIN) return process.env.CLAUDE_BIN;
+  if (process.env.CLAUDE_BIN) return given('CLAUDE_BIN');
   const direct = onPath('claude.exe') || onPath('claude'); if (direct) return direct;
   const L = process.env.LOCALAPPDATA || '', A = process.env.APPDATA || '', ls = (d) => { try { return fs.readdirSync(d).map((x) => path.join(d, x)); } catch { return []; } };
   const bases = [path.join(os.homedir(), '.local', 'bin'), path.join(A, 'Claude', 'claude-code'), ...ls(path.join(L, 'Claude-Data')).map((d) => path.join(d, 'claude-code')), ...ls(path.join(L, 'Packages')).filter((d) => /Claude_/.test(d)).map((d) => path.join(d, 'LocalCache', 'Roaming', 'Claude', 'claude-code'))];
   const hit = []; const walk = (d, n) => { for (const f of ls(d)) { if (/claude(\.exe)?$/i.test(f)) { try { const s = fs.statSync(f); if (s.isFile()) hit.push([s.mtimeMs, f]); } catch { /* 접근 불가 */ } } else if (n) walk(f, n - 1); } };
-  bases.forEach((b) => walk(b, 2)); return hit.sort((a, b) => b[0] - a[0])[0]?.[1];
+  bases.forEach((b) => walk(b, 2)); return hit.sort((a, b) => b[0] - a[0])[0]?.[1] || findPkg(TOOLS.claude.pkg, 'claude.exe');
 }
 function findCodex() { // GPT: ChatGPT 계정으로 로그인하는 Codex. 데스크톱 앱에 든 것도 쓴다
-  if (process.env.CODEX_BIN) return process.env.CODEX_BIN; const direct = onPath('codex.exe') || (process.platform !== 'win32' && onPath('codex')); if (direct) return direct;
+  if (process.env.CODEX_BIN) return given('CODEX_BIN'); const direct = onPath('codex.exe') || (process.platform !== 'win32' && onPath('codex')); if (direct) return direct;
   const L = process.env.LOCALAPPDATA || '', shim = onPath('codex.cmd'), ls = (d) => { try { return fs.readdirSync(d).map((x) => path.join(d, x)); } catch { return []; } }, hit = [];
   const walk = (d, n) => { for (const f of ls(d)) { let s; try { s = fs.statSync(f); } catch { continue; } if (s.isDirectory()) { if (n) walk(f, n - 1); } else if (path.basename(f).toLowerCase() === 'codex.exe') hit.push([s.mtimeMs, f]); } };
-  if (shim) walk(path.join(path.dirname(shim), 'node_modules', '@openai'), 7); if (!hit.length) walk(path.join(L, 'OpenAI', 'Codex', 'bin'), 1); return hit.sort((a, b) => b[0] - a[0])[0]?.[1];
+  if (shim) walk(path.join(path.dirname(shim), 'node_modules', '@openai'), 7); if (!hit.length) walk(path.join(L, 'OpenAI', 'Codex', 'bin'), 1); return hit.sort((a, b) => b[0] - a[0])[0]?.[1] || findPkg(TOOLS.codex.pkg, 'codex.exe');
 }
 function findFfmpeg() { // 방금 winget 으로 설치했으면 켜져 있는 앱의 PATH 에는 아직 없어서 설치 폴더도 본다
   const W = path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WinGet'), ls = (d) => { try { return fs.readdirSync(d).map((x) => path.join(d, x)); } catch { return []; } };
   return [path.join(BASE, 'bin', 'ffmpeg.exe'), onPath('ffmpeg.exe'), onPath('ffmpeg'), path.join(W, 'Links', 'ffmpeg.exe'), ...ls(path.join(W, 'Packages')).filter((d) => /FFmpeg/i.test(d)).flatMap(ls).map((d) => path.join(d, 'bin', 'ffmpeg.exe'))].find((f) => f && fs.existsSync(f));
 }
-const BIN = { claude: findClaude(), codex: findCodex(), agy: onPath('agy.exe') || onPath('agy'), ffmpeg: findFfmpeg() };
+const BIN = { claude: findClaude(), codex: findCodex(), agy: findAgy(), ffmpeg: findFfmpeg() };
 const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC_BASE_URL|CODEX_(?!HOME$)|OPENAI_(API_KEY|BASE_URL)$)/i.test(k)));
 const run = (bin, args, ms = 15000) => new Promise((r) => execFile(bin, args, { env: cleanEnv(), timeout: ms, windowsHide: true }, (e, out, err) => r({ ok: !e, out: String(out) + String(err) })));
 async function codexInfo() {
-  BIN.codex = findCodex(); const s = { found: !!BIN.codex, login: false, models: [] }; if (!BIN.codex) return s; // 앱을 켠 뒤 설치했거나 업데이트로 위치가 바뀌었을 수 있어 매번 다시 찾는다
+  BIN.codex = findCodex(); const s = { found: !!BIN.codex, login: false, models: [], bin: BIN.codex }; if (!BIN.codex) return s; // 앱을 켠 뒤 설치했거나 업데이트로 위치가 바뀌었을 수 있어 매번 다시 찾는다
   const pickM = (t) => JSON.parse(t).models.filter((m) => m.visibility === 'list' && /^[\w.-]+$/.test(m.slug)).map((m) => [m.slug, String(m.display_name || m.slug).replace(/^(GPT-[\d.]+)-/i, '$1 ')]);
   const [a, m] = await Promise.all([run(BIN.codex, ['login', 'status']), new Promise((r) => execFile(BIN.codex, ['debug', 'models'], { env: cleanEnv(), timeout: 15000, windowsHide: true, maxBuffer: 2e7 }, (e, out) => r(out)))]);
   s.login = /logged in/i.test(a.out) && !/not logged in/i.test(a.out); if (!s.login) return s;
   for (const get of [() => m, () => fs.readFileSync(path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'models_cache.json'), 'utf8')]) if (!s.models.length) try { s.models = pickM(get()); } catch { /* 다음 방법 */ }
   if (!s.models.length) s.models = [['', '기본 모델']]; return s;
 }
-let logging = null; // 로그인 창은 한 번에 하나만. 비밀번호는 앱을 거치지 않고 브라우저의 ChatGPT 페이지에서만 입력한다
-function codexLogin(res) {
-  if (!BIN.codex) throw new Error('Codex를 찾지 못했습니다.'); logging?.kill();
-  return new Promise((ok, no) => { const c = (logging = spawn(BIN.codex, ['login'], { env: cleanEnv(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })); let t = ''; const add = (d) => (t = (t + d).slice(-2000)), stop = setTimeout(() => c.kill(), 10 * 60e3); c.stdout.on('data', add); c.stderr.on('data', add); c.on('error', no); res.on('close', () => { if (!res.writableEnded) c.kill(); }); c.on('close', (n) => { clearTimeout(stop); if (logging === c) logging = null; if (n === 0) ok({}); else no(new Error('로그인을 마치지 못했습니다. ' + (/error[^\n]*/i.exec(t)?.[0] || '').slice(0, 200))); }); });
+// ── AI 도구 설치와 로그인: 사용자가 앱에서 버튼을 눌렀을 때만 한다. 비밀번호는 앱을 거치지 않고 브라우저의 각 회사 페이지에서만 입력한다 ──
+let linking = null; // 한 번에 하나만
+function hold(bin, args, res, ms) { linking?.kill(); return new Promise((ok, no) => { const c = (linking = spawn(bin, args, { env: cleanEnv(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })); let t = ''; const add = (d) => (t = (t + d).slice(-3000)), stop = setTimeout(() => c.kill(), ms), end = () => { clearTimeout(stop); if (linking === c) linking = null; }; c.stdout.on('data', add); c.stderr.on('data', add); c.on('error', (e) => { end(); no(e); }); res.on('close', () => { if (!res.writableEnded) c.kill(); }); c.on('close', (n) => { end(); ok({ code: n, out: t }); }); }); }
+async function installAI(who, res) {
+  const T = TOOLS[who]; if ((BIN[who] = T.find())) return {}; let r;
+  try { r = await hold(process.env.WINGET_BIN || 'winget.exe', ['install', '--id', T.pkg, '-e', '--source', 'winget', '--silent', '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity'], res, 15 * 60e3); } catch { throw new Error('윈도우 설치 도구(winget)를 찾지 못했습니다. Microsoft Store에서 앱 설치 관리자를 설치하세요.'); }
+  if (!(BIN[who] = T.find())) throw new Error('설치하지 못했습니다. ' + (r.out.split(/[\r\n]+/).map((l) => l.trim()).filter((l) => /\p{L}{2}/u.test(l)).pop() || '').slice(0, 200)); return {};
 }
+async function loginAI(who, res) {
+  if (!(BIN[who] = TOOLS[who].find())) throw new Error('AI 도구를 찾지 못했습니다. 다시 확인을 눌러 주세요.'); const r = await hold(BIN[who], TOOLS[who].login, res, 10 * 60e3);
+  if (r.code !== 0) throw new Error('로그인을 마치지 못했습니다. ' + (/error[^\n]*/i.exec(r.out)?.[0] || '').slice(0, 200)); return {};
+}
+async function linkAI({ who, step }, res) { if (!Object.hasOwn(TOOLS, who)) throw new Error('알 수 없는 AI'); return step === 'install' ? installAI(who, res) : loginAI(who, res); }
+async function agyInfo() { const s = { found: true, login: true, models: [], bin: BIN.agy }; s.models = (await run(BIN.agy, ['models'], 25000)).out.split('\n').map((l) => l.trim().split(/\t|\s{2,}/)).filter((a) => a.length > 1 && /^[a-z0-9.-]+$/.test(a[0])); if (!s.models.length) { const r = await run(BIN.agy, ['login', '--status']); s.login = r.ok && /signed in/i.test(r.out) && !/not signed in/i.test(r.out); } return s; }
 async function status(gpt) { // Codex는 GPT를 골랐을 때만 실행한다
-  BIN.ffmpeg ||= findFfmpeg(); const s = { ffmpeg: !!BIN.ffmpeg, claude: { found: !!BIN.claude, login: false, bin: BIN.claude }, agy: { found: !!BIN.agy, models: [] }, codex: { found: false, login: false, models: [] }, rendersDir: DIR.renders };
-  await Promise.all([gpt && codexInfo().then((c) => (s.codex = c)), BIN.claude && run(BIN.claude, ['auth', 'status']).then((r) => (s.claude.login = /"loggedIn":\s*true/.test(r.out))), BIN.agy && run(BIN.agy, ['models'], 25000).then((r) => (s.agy.models = r.out.split('\n').map((l) => l.trim().split(/\t|\s{2,}/)).filter((a) => a.length > 1 && /^[a-z0-9.-]+$/.test(a[0]))))]);
+  BIN.ffmpeg ||= findFfmpeg(); for (const k of ['claude', 'agy']) if (!BIN[k] || !fs.existsSync(BIN[k])) BIN[k] = TOOLS[k].find(); const s = { ffmpeg: !!BIN.ffmpeg, claude: { found: !!BIN.claude, login: false, bin: BIN.claude }, agy: { found: false, login: false, models: [] }, codex: { found: false, login: false, models: [] }, rendersDir: DIR.renders };
+  await Promise.all([gpt && codexInfo().then((c) => (s.codex = c)), BIN.claude && run(BIN.claude, ['auth', 'status']).then((r) => (s.claude.login = /"loggedIn":\s*true/.test(r.out))), BIN.agy && agyInfo().then((a) => (s.agy = a))]);
   return s;
 }
 const CODEX_OFF = [...['shell_tool', 'unified_exec', 'apps', 'plugins', 'hooks', 'browser_use', 'computer_use', 'image_generation', 'multi_agent', 'goals', 'skill_search', 'tool_suggest'].map((f) => `features.${f}=false`), 'skills.include_instructions=false', 'project_doc_max_bytes=0', 'web_search="disabled"', 'model_reasoning_effort="medium"'];
@@ -199,7 +215,7 @@ const api = {
   'PUT file': async (q, req) => { const p = mine(q.get('path')), s = JSON.stringify(JSON.parse(await body(req)), null, 1); writeAtomic(p, s); remember(p); return { path: p }; },
   'GET file': (q) => { const p = mine(q.get('path')), j = JSON.parse(fs.readFileSync(p, 'utf8')); if (!j || !Array.isArray(j.objects)) throw new Error('프리비즈 프로젝트 파일이 아닙니다.'); remember(p); return j; },
   'GET status': (q) => status(q.get('gpt') === '1'),
-  'POST login': async (q, req, res) => codexLogin(res),
+  'POST link': async (q, req, res) => linkAI(JSON.parse(await body(req)), res),
   'POST ai': async (q, req, res) => ({ text: await askCLI(JSON.parse(await body(req)), res) }),
   'GET projects': () => fs.readdirSync(DIR.projects).filter((f) => f.endsWith('.json') && !f.startsWith('_')).map((f) => ({ name: f.slice(0, -5), time: fs.statSync(path.join(DIR.projects, f)).mtimeMs })).sort((a, b) => b.time - a.time),
   'GET project': (q) => JSON.parse(fs.readFileSync(path.join(DIR.projects, safe(q.get('name')) + '.json'), 'utf8')),

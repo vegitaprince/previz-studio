@@ -29,7 +29,7 @@ irm https://raw.githubusercontent.com/vegitaprince/previz-studio/main/install.ps
 
 ## 사용자가 직접 할 일
 
-AI 연출을 쓰려면 이 PC에서 Claude Code, Codex(ChatGPT), Antigravity 중 하나에 로그인되어 있어야 합니다. 로그인은 사용자가 직접 합니다. 앱의 다른 기능은 로그인 없이 쓸 수 있습니다.
+AI 연출을 쓰려면 앱 왼쪽 위에서 Claude, GPT, Gemini 중 하나를 고릅니다. 연결되어 있지 않으면 **설치하고 로그인** 버튼이 나옵니다. 누르면 필요한 공식 프로그램(Claude Code, Codex CLI, Antigravity CLI)을 winget으로 설치하고 브라우저에 로그인 페이지를 엽니다. 로그인은 사용자가 직접 합니다. 앱의 다른 기능은 로그인 없이 쓸 수 있습니다.
 
 ## 업데이트와 복구
 

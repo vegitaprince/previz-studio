@@ -62,7 +62,7 @@ function Install-PrevizStudio {
     Write-Host "  Folder   : $root"; Write-Host "  Projects : $(Join-Path $root 'data\projects')"; Write-Host "  Shortcut : $lnk"
     Write-Host "  Running  : $(if ($env:PREVIZ_NO_RUN) { 'not started' } elseif ($up) { 'yes' } else { 'not confirmed. Double-click the desktop shortcut.' })"
     Write-Host "  ffmpeg   : $(if ($ff) { 'found' } else { 'missing. Run: winget install Gyan.FFmpeg' })"
-    Write-Host '  AI       : sign in to Claude Code, Codex or Antigravity on this PC to use AI directing.'
+    Write-Host '  AI       : choose Claude, GPT or Gemini in the app. If it is not connected, a button there installs it and opens the sign-in page.'
   } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 }
 Install-PrevizStudio

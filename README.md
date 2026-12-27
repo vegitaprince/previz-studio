@@ -29,7 +29,7 @@ irm https://raw.githubusercontent.com/vegitaprince/previz-studio/main/install.ps
 
 ## 알아둘 점
 
-- **AI 연출**은 이 PC에 로그인된 Claude Code, Codex, Antigravity를 씁니다. 연출을 시키거나 프롬프트를 고쳐 쓸 때 입력한 글과 씬 정보가 고른 AI로 전송됩니다.
+- **AI 연출**은 내 Claude, ChatGPT, Google 계정으로 Claude Code, Codex, Antigravity를 거쳐 씁니다. 설치와 로그인은 앱의 버튼으로 할 수 있습니다. 연출을 시키거나 프롬프트를 고쳐 쓸 때 입력한 글과 씬 정보가 고른 AI로 전송됩니다.
 - **프로젝트**는 내 PC의 `PrevizStudio\data` 폴더에만 저장됩니다.
 - **자동 업데이트**: 앱을 켜면 이 저장소에 새 버전이 있는지 확인해 받아 두고, 다음에 켤 때 적용합니다. 새 버전이 켜지지 않으면 이전 버전으로 돌아갑니다.
 - **음성 입력**을 켜면 말한 내용이 브라우저의 온라인 음성 인식 서비스로 전송됩니다.

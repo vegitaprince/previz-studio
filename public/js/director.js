@@ -53,23 +53,30 @@ function buildScopes() {
 function models() { if (form.who === 'gpt') return stat?.codex?.login ? stat.codex.models : []; const m = stat?.agy.models || [], ge = m.filter((x) => /^gemini/.test(x[0])), cl = m.filter((x) => /claude/.test(x[0])); return form.who === 'gemini' ? ge : stat?.claude.login ? [['claude-opus-5-6', 'Opus 5.6'], ['claude-sonnet-5-6', 'Sonnet 5.6'], ['claude-haiku-5-5', 'Haiku 5.5']] : cl; }
 function buildWho() {
   const L = models(), ks = L.map((x) => x[0]), g = form.who === 'gemini', gpt = form.who === 'gpt'; if (stat && !ks.includes(form.model)) form.model = (gpt ? null : g ? ks.find((k) => /hydrogen-medium/.test(k)) : stat.claude.login ? null : ks.find((k) => /opus.*medium/.test(k))) || ks[0] || '';
-  whoBox.replaceChildren(sel([['claude', !stat || stat.claude.login ? 'Claude' : 'Claude (Antigravity)'], ['gpt', 'GPT'], ['gemini', 'Gemini']], form.who, (v) => { login?.abort(); form.who = v; saveForm(); if (v === 'gpt' && !asked) { stat = null; connect(); } buildWho(); }, _t('연출을 맡을 AI')), stat ? (L.length ? sel(L, form.model, (v) => { form.model = v; saveForm(); }, _t('모델')) : '') : h('span', { className: 'note' }, _t('연결 확인 중')));
+  whoBox.replaceChildren(sel([['claude', !stat || stat.claude.login ? 'Claude' : 'Claude (Antigravity)'], ['gpt', 'GPT'], ['gemini', 'Gemini']], form.who, (v) => { login?.abort(); login = null; linkErr = null; form.who = v; saveForm(); if (v === 'gpt' && !asked) { stat = null; connect(); } buildWho(); }, _t('연출을 맡을 AI')), stat ? (L.length ? sel(L, form.model, (v) => { form.model = v; saveForm(); }, _t('모델')) : '') : h('span', { className: 'note' }, _t('연결 확인 중')));
   if (!job && state.classList.contains('err')) { state.className = 'state'; state.replaceChildren(); }
-  conn.hidden = true; if (stat && gpt) { if (!L.length) { conn.hidden = false; conn.replaceChildren(...gptGuide()); } } else if (stat && !L.length) { conn.hidden = false; conn.replaceChildren(_t('사용할 수 있는 연결이 없습니다. Antigravity CLI(agy) 또는 Claude Code에 로그인하세요.')); } else if (stat && !g && !stat.claude.login && stat.claude.found) { conn.hidden = false; conn.replaceChildren(_t('Claude Code에 직접 연결하려면 터미널에서 '), h('code', {}, `& "${stat.claude.bin}" auth login`), _t(' 을 실행한 뒤 새로고침하세요.')); }
+  const G = stat ? guide() : null; conn.hidden = !G; if (G) conn.replaceChildren(...G);
 }
-// ChatGPT 로그인: 브라우저에서 로그인을 마치면 이 요청이 끝난다
-let login = null;
-const recheck = () => h('button', { type: 'button', onclick: async (e) => { e.currentTarget.disabled = true; await connect(); } }, _t('다시 확인'));
-function gptGuide(err) {
-  if (stat.codex && !stat.codex.found) return [_t('GPT를 쓰려면 '), h('a', { href: 'https://openai.com/codex/', target: '_blank', rel: 'noreferrer' }, _t('Codex 앱')), _t('을 설치하고 한 번 실행하세요. '), h('div', { className: 'btns' }, recheck())];
-  if (!stat.codex) return [_t('GPT 연결이 추가되었습니다. 앱을 완전히 껐다 켜면 쓸 수 있습니다.')];
-  if (login) return [_t('열린 브라우저에서 ChatGPT 로그인을 마치세요.'), h('div', { className: 'btns' }, h('button', { type: 'button', onclick: () => login?.abort() }, _t('취소')))];
-  return [err || _t('ChatGPT 계정으로 로그인하면 쓸 수 있습니다. 로그인은 브라우저에서 합니다.'), h('div', { className: 'btns' }, h('button', { type: 'button', className: 'pri', onclick: gptLogin }, _t('ChatGPT로 로그인')), recheck())];
+// AI 연결: 도구가 없으면 설치하고, 이어서 브라우저 로그인 창을 연다. 로그인을 마치면 요청이 끝나고 바로 쓸 수 있다
+const TOOL = { claude: { name: 'Claude', tool: 'Claude Code', maker: 'Anthropic', pkg: 'Anthropic.ClaudeCode', args: 'auth login' }, agy: { name: 'Google', tool: 'Antigravity CLI', maker: 'Google', pkg: 'Google.AntigravityCLI', args: 'login' }, codex: { name: 'ChatGPT', tool: 'Codex CLI', maker: 'OpenAI', pkg: 'OpenAI.Codex', args: 'login' } };
+let login = null, linkErr = null; const target = () => ({ gpt: 'codex', gemini: 'agy' })[form.who] || 'claude';
+const cmdOf = (k) => (stat?.[k]?.bin ? `& "${stat[k].bin}" ${TOOL[k].args}` : `winget install --id ${TOOL[k].pkg} -e`);
+const cmdBox = (k) => h('span', { className: 'cmd' }, h('code', {}, cmdOf(k)), h('button', { type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(cmdOf(k)); toast(_t('명령을 복사했습니다.')); } catch { toast(_t('복사하지 못했습니다. 명령을 직접 선택해 복사하세요.')); } } }, _t('명령 복사')));
+const recheck = () => h('button', { type: 'button', onclick: async (e) => { e.currentTarget.disabled = true; linkErr = null; await connect(); } }, _t('다시 확인')), btns = (...k) => h('div', { className: 'btns' }, ...k);
+function guide() { // 연결이 되어 있으면 null
+  const k = target(), T = TOOL[k], s = stat[k] || {}, start = (t) => h('button', { type: 'button', className: 'pri', onclick: () => link(k) }, t), via = form.who === 'claude' && models().length > 0;
+  if (login) return login.step === 'install' ? [_t`${T.tool} 설치 중입니다. 몇 분 걸릴 수 있습니다.`, btns(h('button', { type: 'button', onclick: () => login?.abort() }, _t('취소')))] : [_t('열린 브라우저에서 로그인을 마치면 자동으로 연결됩니다. 브라우저가 열리지 않으면 PowerShell에 아래 명령을 붙여 넣으세요.'), cmdBox(k), btns(h('button', { type: 'button', onclick: () => login?.abort() }, _t('취소')))];
+  if (s.login && models().length) return null; if (via && !s.found) return null;
+  if (linkErr?.k === k) return [linkErr.m, h('br'), _t('다시 시도하거나, PowerShell에 아래 명령을 붙여 넣은 뒤 다시 확인을 누르세요.'), cmdBox(k), btns(start(_t('다시 시도')), recheck())];
+  if (via) return [_t('지금은 Antigravity를 거쳐 Claude를 씁니다. Claude Code로 직접 연결할 수도 있습니다.'), btns(start(_t`${T.name}로 로그인`))];
+  if (!s.found) return [_t`${T.tool}가 필요합니다. 버튼을 누르면 ${T.maker}의 공식 프로그램을 설치하고 로그인 창을 엽니다.`, btns(start(_t('설치하고 로그인')), recheck())];
+  if (s.login) return [_t('로그인은 되어 있지만 모델 목록을 받지 못했습니다. 잠시 뒤 다시 확인하세요.'), btns(recheck())];
+  return [_t`${T.name} 계정으로 로그인하면 쓸 수 있습니다. 로그인은 브라우저에서 합니다.`, btns(start(_t`${T.name}로 로그인`), recheck())];
 }
-async function gptLogin() {
-  const ac = (login = new AbortController()); let err = ''; buildWho();
-  try { const r = await fetch('/api/login', { method: 'POST', signal: ac.signal }), j = await r.json(); if (!r.ok) throw new Error(te(j.error)); } catch (e) { if (e.name !== 'AbortError') err = e.message; }
-  if (login !== ac) return; login = null; if (err || ac.signal.aborted) { buildWho(); if (err && form.who === 'gpt') conn.replaceChildren(...gptGuide(err)); } else { await connect(); toast(_t('ChatGPT에 연결했습니다.')); }
+async function link(k) {
+  const ac = (login = new AbortController()), post = async (step) => { login.step = step; buildWho(); const r = await fetch('/api/link', { method: 'POST', signal: ac.signal, body: JSON.stringify({ who: k, step }) }), j = await r.json(); if (!r.ok) throw new Error(te(j.error)); }; linkErr = null;
+  try { if (!stat[k]?.found) { await post('install'); const s = await (await fetch('/api/status' + (k === 'codex' ? '?gpt=1' : ''), { signal: ac.signal })).json(); if (login !== ac) return; stat = s; } if (!stat[k].login) await post('login'); } catch (e) { if (e.name !== 'AbortError') linkErr = { k, m: e.message }; }
+  if (login !== ac) return; login = null; if (linkErr || ac.signal.aborted) { await connect(); return; } stat = null; buildWho(); await connect(); if (stat?.[k]?.login) toast(_t`${TOOL[k].name}에 연결했습니다.`);
 }
 const provider = () => (form.who === 'gpt' ? 'codex' : form.who === 'gemini' || !stat?.claude.login ? 'agy' : 'claude'), whoName = () => form.who === 'gpt' ? models().find((x) => x[0] === form.model)?.[1] || 'GPT' : `${form.who === 'gemini' ? 'Gemini' : 'Claude'} ${(models().find((x) => x[0] === form.model)?.[1] || '').replace(/^(Gemini|Claude) /, '')}`.trim();
 function setGo() { go.replaceChildren(icon(job ? 'stop' : 'send', 17), job ? (job.kind === 'prompt' ? _t('프롬프트 작성 중단') : _t('연출 중단')) : _t('연출 시키기')); go.classList.toggle('busy', !!job); tip(go, job ? _t('진행 중인 작업을 멈춥니다') : _t('요청 보내기|Ctrl+Enter')); }
@@ -78,7 +85,7 @@ function finish(j) { clearInterval(j.iv); job = null; state.className = 'state';
 const fail = (e) => { state.className = 'state ' + (e.name === 'AbortError' ? '' : 'err'); state.replaceChildren(e.name === 'AbortError' ? _t('중단했습니다.') : e.message); };
 
 export async function run() {
-  if (job) { job.ac.abort(); return; } ear.cancel(); const text = ta.value.trim(); if (!text) { ta.focus(); return; } if (!stat) await connect(); if (stat && !models().length) { state.className = 'state err'; state.replaceChildren(_t('고른 AI가 아직 연결되지 않았습니다. 위 안내대로 연결하세요.')); return; }
+  if (job) { job.ac.abort(); return; } ear.cancel(); const text = ta.value.trim(); if (!text) { ta.focus(); return; } if (!stat) await connect(); if (stat && !models().length) { state.className = 'state err'; state.replaceChildren(_t('고른 AI가 아직 연결되지 않았습니다. 위 안내대로 연결하세요.')); conn.querySelector('.pri')?.focus(); return; }
   const doc = app.doc, scope = form.scope;
   const j = begin('stage'), who = whoName(); let e = null;
   try {
