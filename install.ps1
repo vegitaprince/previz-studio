@@ -56,7 +56,7 @@ function Install-PrevizStudio {
     $up = $false
     if (-not $env:PREVIZ_NO_RUN) {
       Start-Process explorer.exe "`"$lnk`""; $data = [IO.Path]::GetFullPath((Join-Path $root 'data'))
-      for ($i = 0; $i -lt 30 -and -not $up; $i++) { Start-Sleep -Milliseconds 700; foreach ($p in 5180..5189) { try { $h = Invoke-RestMethod "http://127.0.0.1:$p/api/hello" -TimeoutSec 1; if ($h.app -eq 'previz-studio' -and $h.data -eq $data) { $up = $true; break } } catch { if ($p -eq 5180 -or $i -gt 3) { break } } } }
+      for ($i = 0; $i -lt 30 -and -not $up; $i++) { Start-Sleep -Milliseconds 700; foreach ($p in 5180..5189) { try { $h = [Text.Encoding]::UTF8.GetString((Invoke-WebRequest "http://127.0.0.1:$p/api/hello" -TimeoutSec 1 -UseBasicParsing).RawContentStream.ToArray()) | ConvertFrom-Json; if ($h.app -eq 'previz-studio' -and $h.data -eq $data) { $up = $true; break } } catch { if ($p -eq 5180 -or $i -gt 3) { break } } } }
     }
     Write-Host ''; Write-Host "Previz Studio $($j.version) is installed."
     Write-Host "  Folder   : $root"; Write-Host "  Projects : $(Join-Path $root 'data\projects')"; Write-Host "  Shortcut : $lnk"
