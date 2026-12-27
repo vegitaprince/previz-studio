@@ -25,9 +25,9 @@ export const quality = { level: 0, steps: [Math.min(devicePixelRatio, 2), 1, 0.7
 
 const proxy = new THREE.Object3D(); proxy.rotation.order = 'YXZ'; S.scene.add(proxy);
 export const nav = { key: null };
-// 뷰 오른쪽 아래 조작 버튼: 누른 채 끌면 바로 움직이고, 한 번 누르면 켜져서 뷰를 그냥 끌어도 그 동작을 한다
+// 뷰 오른쪽 위 조작 버튼: 누른 채 끌면 바로 움직이고, 한 번 누르면 켜져서 뷰를 그냥 끌어도 그 동작을 한다
 let navTool = null; const NAV = {
-  orbit: ['orbit', _t('화면 회전'), _t('커서 아래 지점을 중심으로 돕니다'), 'l', _t('왼쪽 드래그'), '3'],
+  orbit: ['spin', _t('화면 회전'), _t('커서 아래 지점을 중심으로 돕니다'), 'l', _t('왼쪽 드래그'), '3'],
   pan: ['hand', _t('화면 이동 (패닝)'), _t('보는 방향은 그대로 두고 상하좌우로 옮깁니다'), 'm', _t('가운데 드래그'), '1'],
   dolly: ['zoom', _t('줌'), _t('커서 아래 지점으로 다가가거나 물러납니다'), 'r', _t('오른쪽 드래그'), '2'],
 };
@@ -50,7 +50,7 @@ function navBar(p) {
     };
     b.onpointerup = b.onpointercancel = () => { g = null; }; p.navEl.append(b);
   }
-  p.navFit = ib('fit', _t('전체 보기|H'), () => frameView(p), { size: 17 }); p.navEl.append(p.navFit, ib('maxi', _t('이 뷰만 크게 보기, 다시 누르면 원래대로|가운데 클릭'), () => toggleMax(p), { size: 17 })); p.el.append(p.navEl);
+  p.navFit = ib('fit', _t('전체 보기|H'), () => frameView(p), { size: 17 }); p.navEl.append(p.navFit); p.el.append(p.navEl);
 }
 export const panes = ['persp', 'camera', 'top', 'front'].map((view, i) => {
   const el = document.createElement('div'); el.className = 'pane'; box.append(el);
@@ -137,14 +137,14 @@ export function render(frame) {
   const H = box.clientHeight;
   for (const p of panes) {
     if (!p.on) continue;
-    const nb = (p === barPane ? CB.bottom.offsetHeight : 0) + 7 + 'px'; if (p.navEl.style.bottom !== nb) p.navEl.style.bottom = nb;
+    const ny = p === barPane ? CB.top.offsetTop + CB.top.offsetHeight + 7 : p.rect.w < 250 ? 36 : 6, nt = ny + 'px'; if (p.navEl.style.top !== nt) p.navEl.style.top = nt; // 도구줄 아래. 좁은 뷰에서는 뷰 이름 아래
     const isCam = isShot(p.view), r = p.rect, cam = isCam ? camOf(p) : null; if (!isCam || !cam || !freeOf(p)) p.bar.hidden = true;
     p.frame.style.display = isCam ? '' : 'none'; p.el.classList.toggle('cam', isCam);
     if (isCam) {
       hideHelpers(true); p.gizmo.enabled = false;
       if (!cam) { p.info.textContent = _t('카메라 없음'); p.frame.style.display = 'none'; continue; }
       const f = fit(p); Object.assign(p.frame.style, { left: f.x + 'px', top: f.y + 'px', width: f.w + 'px', height: f.h + 'px' });
-      const vp = { x: r.x + f.x, y: H - r.y - f.y - f.h, w: f.w, h: f.h }, c = viewCam(p, cam); if (freeOf(p)) { p.bar.hidden = false; const T = wholeMove() || p.free.all ? _t('키 전체에 적용') : _t('카메라에 적용'); if (p.applyT.textContent !== T) p.applyT.textContent = T; p.bar.style.left = f.x + 'px'; p.bar.style.width = f.w + 'px'; p.bar.style.top = f.y + 8 + 'px'; }
+      const vp = { x: r.x + f.x, y: H - r.y - f.y - f.h, w: f.w, h: f.h }, c = viewCam(p, cam); if (freeOf(p)) { p.bar.hidden = false; const T = wholeMove() || p.free.all ? _t('키 전체에 적용') : _t('카메라에 적용'); if (p.applyT.textContent !== T) p.applyT.textContent = T; p.bar.style.left = f.x + 'px'; p.bar.style.width = f.w + 'px'; p.bar.style.top = Math.max(f.y + 8, f.w < 440 ? ny + 34 : 0) + 'px'; }
       renderer.autoClear = true;
       if (pr.filters.on && p.view === 'camera') post.render(S.scene, c, pr.width, pr.height, pr.filters, cutFrame(frame), vp);
       else { renderer.setViewport(vp.x, vp.y, vp.w, vp.h); renderer.setScissor(vp.x, vp.y, vp.w, vp.h); renderer.setScissorTest(true); renderer.render(S.scene, c); }

@@ -821,8 +821,7 @@ export default {
   "이 버튼을 누른 채 끌거나, 한 번 눌러 켠 뒤 화면을 드래그해도 됩니다": "Or hold this button and drag, or click it once and then drag in the view",
   "움직인 뒤 ‘카메라에 적용’을 눌러야 카메라가 바뀝니다": "The camera changes only after you press Apply to camera",
   "전체 보기|H": "Frame all|H",
-  "이 뷰만 크게 보기, 다시 누르면 원래대로|가운데 클릭": "Maximize this view, click again to restore|Middle click",
-  "뷰 오른쪽 아래 버튼": "Buttons at the bottom right of a view",
+  "뷰 오른쪽 위 버튼": "Buttons at the top right of a view",
   "누른 채 끌기 · 눌러서 켜 두기 (Esc로 끄기)": "Hold and drag · click to keep on (Esc turns off)",
   "선택 / 이동 / 크기 / 회전": "Select / Move / Scale / Rotate",
 };
