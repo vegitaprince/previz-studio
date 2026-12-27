@@ -1,0 +1,11 @@
+node_modules/
+dist/
+projects/
+models/
+renders/
+promo/
+window/
+data/
+_backup_*/
+data-path.txt
+error.txt

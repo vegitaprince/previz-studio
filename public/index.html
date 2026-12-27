@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="night">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>프리비즈 스튜디오</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='1' y='1' width='14' height='14' rx='3' fill='%23f4efe3' stroke='%23262420'/><circle cx='6' cy='5' r='2' fill='none' stroke='%23262420'/><rect x='4' y='8' width='4' height='5' rx='2' fill='none' stroke='%23262420'/><path d='M10 8h3v5h-3z' fill='%23bf3b26'/></svg>">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"/three/three.module.js","three/addons/":"/three/addons/"}}</script>
+</head>
+<body>
+<header id="top"></header>
+<nav id="tabs" aria-label="프로젝트 탭"></nav>
+<aside id="director" aria-label="AI 연출"></aside>
+<div id="s-left"></div>
+<main id="view"></main>
+<div id="s-right"></div>
+<aside id="side">
+  <section id="objs" aria-label="오브젝트 목록"></section>
+  <div id="s-objs"></div>
+  <nav class="ftabs" id="stabs"></nav>
+  <section id="attr"></section>
+</aside>
+<div id="s-bottom"></div>
+<footer id="bottom">
+  <div id="bar"></div>
+  <div id="lanes">
+    <div id="cutpane"><canvas id="cuts"></canvas></div>
+    <div id="keypane"><div id="tracks"></div><div id="s-tracks"></div><canvas id="keys"></canvas></div>
+  </div>
+</footer>
+<dialog id="dlg"></dialog>
+<div id="done" role="status" hidden></div>
+<div id="toast" role="status"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
