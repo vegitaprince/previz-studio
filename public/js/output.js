@@ -5,7 +5,7 @@ import { app } from './state.js';
 import { layout, clipAt, totalDur, byId } from './model.js';
 import * as S from './scene3d.js';
 import { ready } from './models.js';
-import { voiceTrack } from './speech.js';
+import { voiceTrack, ready as heard } from './speech.js';
 import { renderer, post, shotCamera, hideHelpers, resize } from './viewport.js';
 
 const J = async (r) => { const j = await r.json(); if (!r.ok) throw new Error(te(j.error)); return j; };
@@ -26,7 +26,7 @@ export async function exportVideo({ range, ids = [], filters, stills, crf, name,
   const talk = voice && pr.clips.some((c) => c.lines?.length); // 대사가 하나도 없으면 소리 트랙을 만들지 않는다
   const tot = jobs.reduce((n, j) => n + Math.round((j.b - j.a) * pr.fps), 0), files = []; let n = 0; const wasPr = app.project; app.rendering = true; const t0 = performance.now();
   try {
-    app.project = pr; app.rev++; S.sync(); await ready(); S.sync();
+    app.project = pr; app.rev++; S.sync(); await ready(); S.sync(); if (talk) await heard(pr);
     for (const j of jobs) {
       const { id } = await J(await fetch('/api/render/start', { method: 'POST', body: JSON.stringify({ name: j.name, dir, w: W, h: H, fps: pr.fps, crf, ...(talk ? { voice: voiceTrack(pr, j.a, j.b), dur: Math.round((j.b - j.a) * pr.fps) / pr.fps } : {}) }) })); let sent = Promise.resolve(), fail = null;
       try {

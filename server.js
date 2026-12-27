@@ -107,6 +107,12 @@ foreach ($l in (Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $env:PV_
   $f = New-Object -ComObject SAPI.SpFileStream; $f.Format.Type = 22; $f.Open((Join-Path $env:PV_SAY ([string]$i + '.wav')), 3, $false); $v.AudioOutputStream = $f; $v.Rate = [int]$l.rate; $v.Volume = [int]$l.vol
   [void]$v.Speak($l.xml, 8); [void]$v.WaitUntilDone(-1); $f.Close(); $i++
 }`;
+// 소리 파일에서 진짜 말소리가 나는 구간. 앞뒤 침묵(앞 0.1초, 뒤 0.8초쯤)을 뺀다
+function span(file) {
+  const b = fs.readFileSync(file), sr = b.readUInt32LE(24), k = b.indexOf('data') + 8, n = (b.length - k) >> 1, w = Math.round(sr / 200), r = []; for (let j = 0; j + w <= n; j += w) { let s = 0; for (let x = j; x < j + w; x++) s += b.readInt16LE(k + x * 2) ** 2; r.push(Math.sqrt(s / w)); }
+  const lim = r.reduce((a, v) => Math.max(a, v), 0) * 0.02, i = r.findIndex((v) => v > lim), e = r.findLastIndex((v) => v > lim) + 1; return i < 0 ? { on: 0, dur: 0, sr, pcm: Buffer.alloc(0) } : { on: i * w / sr, dur: (e - i) * w / sr, sr, pcm: b.subarray(k + i * w * 2, k + Math.min(n, (e + 8) * w) * 2) };
+}
+async function sayOut(req) { const { lines } = JSON.parse(await body(req, 1e6)), { dir, L } = await sayAll(lines); try { return { lines: L.map((l, i) => { const { dur, sr, pcm } = span(path.join(dir, i + '.wav')); return { dur, sr, pcm: pcm.toString('base64') }; }) }; } finally { fs.rmSync(dir, { recursive: true, force: true }); } }
 async function sayAll(lines) {
   if (process.platform !== 'win32') throw new Error('음성 포함 출력은 윈도우에서만 됩니다.'); if (!Array.isArray(lines) || lines.length > 500) throw new Error('대사 형식 오류');
   const N = (v, a, b) => Math.min(b, Math.max(a, +v || 0)), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'previz-say-')), esc = (s) => String(s).slice(0, 600).replace(/[\x00-\x08\x0b-\x1f]/g, ' ').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -117,7 +123,7 @@ async function sayAll(lines) {
   } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); throw e; }
 }
 async function addVoice(full, { dir, L }, dur) { // 영상은 다시 압축하지 않고 소리 트랙만 붙인다
-  const tmp = full.replace(/\.mp4$/, '.voice.tmp.mp4'), use = L.map((l, i) => ({ ...l, i })).filter((l) => l.len > 0.02), fx = [`[1:a]atrim=0:${dur}[b]`, ...use.map((l, k) => `[${k + 2}:a]atrim=start=${l.skip}:end=${l.skip + l.len},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,adelay=${Math.round(l.at * 1000)}:all=1[a${k}]`), `[b]${use.map((l, k) => `[a${k}]`).join('')}amix=inputs=${use.length + 1}:duration=first:normalize=0,alimiter=limit=0.95[o]`];
+  const tmp = full.replace(/\.mp4$/, '.voice.tmp.mp4'), use = L.map((l, i) => ({ ...l, i })).filter((l) => l.len > 0.02).map((l) => ({ ...l, skip: l.skip + span(path.join(dir, l.i + '.wav')).on })), fx = [`[1:a]atrim=0:${dur}[b]`, ...use.map((l, k) => `[${k + 2}:a]atrim=start=${l.skip}:end=${l.skip + l.len},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,adelay=${Math.round(l.at * 1000)}:all=1[a${k}]`), `[b]${use.map((l, k) => `[a${k}]`).join('')}amix=inputs=${use.length + 1}:duration=first:normalize=0,alimiter=limit=0.95[o]`];
   const r = await run(BIN.ffmpeg, ['-y', '-hide_banner', '-loglevel', 'error', '-i', full, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', ...use.flatMap((l) => ['-i', path.join(dir, l.i + '.wav')]), '-filter_complex', fx.join(';'), '-map', '0:v', '-map', '[o]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', String(dur), '-movflags', '+faststart', tmp], 10 * 60e3);
   if (!r.ok) { fs.rmSync(tmp, { force: true }); throw new Error(r.out.slice(0, 300)); } fs.renameSync(tmp, full);
 }
@@ -240,6 +246,7 @@ const api = {
   'POST render/end': async (q) => { const id = q.get('id'), j = jobs.get(id); if (!j) throw new Error('렌더 작업이 없습니다.'); jobs.delete(id); const clean = () => j.say && fs.rmSync(j.say.dir, { recursive: true, force: true }); if (q.get('cancel')) { clean(); j.p.kill(); await j.done; fs.rmSync(j.full, { force: true }); return {}; } j.p.stdin.end(); const c = await j.done; if (c !== 0) { clean(); throw new Error('ffmpeg 오류: ' + j.err.slice(0, 400)); } let warn; if (j.say) { try { await addVoice(j.full, j.say, j.dur); } catch (e) { warn = '음성을 합치지 못해 소리 없는 영상으로 저장했습니다. ' + e.message; } clean(); } made.add(j.full); return { warn, file: j.file, path: j.full, bytes: fs.statSync(j.full).size }; },
   'POST still': async (q, req) => { const d = outDir(q.get('dir')), b = await body(req), f = free(d, q.get('name'), '.png'); fs.writeFileSync(path.join(d, f), b); return { file: f }; },
   'GET outdir': () => ({ dir: DIR.renders }),
+  'POST say': (q, req) => sayOut(req),
   'POST openfolder': async (q, req) => { const b = await body(req), d = outDir(b.length ? JSON.parse(b).dir : ''); if (process.platform === 'win32' && !process.env.PREVIZ_FAKE_OUT) spawn('explorer.exe', [d], { detached: true }); return { dir: d }; },
 };
 const server = http.createServer(async (req, res) => {

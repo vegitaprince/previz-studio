@@ -165,7 +165,7 @@ function loop() {
   if (app.playing) {
     const now = performance.now(), [a, b] = range(), len = Math.max(1 / F, b - a), sp = mode() === 'edit' ? 1 : activeClip()?.clip.speed || 1; let again = false, t = clock.s + (now - clock.t0) / 1000 * sp;
     if (t >= b) { if (!app.loop) { play(false); setT(b - 1 / F); return; } t = a + ((t - a) % len); clock = { t0: now, s: t, last: -1 }; again = true; }
-    const f = Math.floor(t * F + 1e-4); if (f !== clock.last) { if (clock.last >= 0 && f > clock.last + 1) drops += f - clock.last - 1; clock.last = f; setT(f / F, true); app.dirty = true; fpsN++; if (again) SV.begin(app.editT); else SV.tick(app.editT); }
+    const f = Math.floor(t * F + 1e-4); if (f !== clock.last) { if (clock.last >= 0 && f > clock.last + 1) drops += f - clock.last - 1; clock.last = f; setT(f / F, true); app.dirty = true; fpsN++; if (again) SV.begin(app.editT); else SV.tick(t); }
     if (now - fpsT >= 1000) { const m = fpsN * 1000 / (now - fpsT); meas.textContent = m.toFixed(1); app.measured = m; app.drops = drops; const bad = drops > F * 0.08; meas.className = 'nums' + (bad ? ' bad' : ''); if (bad && VP.quality.level < 3) { VP.quality.level++; VP.resize(); } fpsN = 0; fpsT = now; drops = 0; }
   } else if (playB.dataset.p === '1') { setPlay(); SV.stop(); } playB.dataset.p = app.playing ? '1' : '';
   if (!app.dirty) return; app.dirty = false; const T0 = performance.now(); VP.render(Math.round(app.sceneT * F)); app.tab === 'cuts' ? CU.draw() : KE.draw(); app.cost = performance.now() - T0; if (app.playing) fr.show();
