@@ -19,7 +19,7 @@ function check() { // 공개되면 안 되는 내용이 있으면 멈춘다
 }
 function build(notes = '') {
   const node = process.execPath, sig = execFileSync('powershell.exe', ['-NoProfile', '-Command', `$s=Get-AuthenticodeSignature -LiteralPath $env:PV_NODE; "$($s.Status) $($s.SignerCertificate.Subject)"`], { env: { ...process.env, PV_NODE: node, PSModulePath: '' }, encoding: 'utf8' }); if (!/^Valid .*OpenJS Foundation/.test(sig)) throw new Error('공식 Node 로 실행하세요: ' + sig);
-  fs.rmSync(OUT, { recursive: true, force: true }); const dir = path.join(OUT, 'app'), file = `previz-studio-${version}.zip`; for (const f of APP) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.copyFileSync(at(f), path.join(dir, f)); }
+  fs.rmSync(OUT, { recursive: true, force: true }); const dir = path.join(OUT, 'app'), file = `moo-previz-${version}.zip`; for (const f of APP) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.copyFileSync(at(f), path.join(dir, f)); }
   execFileSync(path.join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-a', '-cf', path.join(OUT, file), '-C', dir, ...fs.readdirSync(dir)]); fs.rmSync(dir, { recursive: true }); const b = fs.readFileSync(path.join(OUT, file));
   fs.writeFileSync(path.join(OUT, 'latest.json'), JSON.stringify({ version, file, size: b.length, sha256: sha(b), minNode: 24, node: { version: process.versions.node, sha256: sha(fs.readFileSync(node)) }, notes }, null, 1)); console.log(`${file}  ${(b.length / 1048576).toFixed(1)}MB, 파일 ${APP.length}개`); return file;
 }
@@ -34,5 +34,5 @@ if (cmd === 'build') { check(); build(); }
 else if (cmd === 'publish') {
   check(); if (!notesFile) throw new Error('바뀐 점을 적은 파일을 지정하세요.'); const notes = fs.readFileSync(notesFile, 'utf8').trim(); if (!/통과/.test(execFileSync(process.execPath, ['--no-warnings', at('tools/test.mjs')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))) throw new Error('시험을 통과하지 못했습니다.');
   const tags = JSON.parse(gh(['release', 'list', '-R', REPO, '--json', 'tagName'])).map((r) => r.tagName); if (tags.includes('v' + version)) throw new Error(`v${version} 은 이미 올렸습니다. package.json 의 version 을 올리세요.`);
-  const file = build(notes), commit = push(`v${version}`); console.log(gh(['release', 'create', 'v' + version, path.join(OUT, file), path.join(OUT, 'latest.json'), '-R', REPO, '--target', commit, '--title', `프리비즈 스튜디오 ${version}`, '--notes-file', path.resolve(notesFile), '--latest']).trim());
+  const file = build(notes), commit = push(`v${version}`); console.log(gh(['release', 'create', 'v' + version, path.join(OUT, file), path.join(OUT, 'latest.json'), '-R', REPO, '--target', commit, '--title', `Moo-Previz ${version}`, '--notes-file', path.resolve(notesFile), '--latest']).trim());
 } else console.log('사용법: node tools/release.mjs build | publish <바뀐점.md>');

@@ -193,10 +193,21 @@ async function checkUpdate() {
     setState((q) => (q.next = j.version)); upd = { state: 'ready', version: j.version, notes: String(j.notes || '').slice(0, 1500) }; tell();
   } catch (e) { console.error('업데이트 확인 실패:', e.message); } finally { checking = false; fs.rmSync(tmp, { recursive: true, force: true }); }
 }
+// 시작 메뉴 등록: 설치 뒤 처음 켤 때 한 번만. 사용자가 지우면 다시 만들지 않는다 (다시 설치하면 새로 만든다)
+const MENU = `$ErrorActionPreference = 'Stop'; $h = $env:PV_HOME
+$n = 'Moo-Previz.lnk'; $w = New-Object -ComObject WScript.Shell; $js = Join-Path $h 'launch.mjs'
+$d = if ($env:PREVIZ_MENU) { $env:PREVIZ_MENU } else { [Environment]::GetFolderPath('Programs') }; $k = if ($env:PREVIZ_DESKTOP) { $env:PREVIZ_DESKTOP } else { [Environment]::GetFolderPath('Desktop') }
+foreach ($o in '프리비즈 스튜디오.lnk', 'Previz Studio.lnk') { $p = Join-Path $k $o; if ((Test-Path -LiteralPath $p) -and $w.CreateShortcut($p).Arguments.Contains($js)) { if (Test-Path -LiteralPath (Join-Path $k $n)) { Remove-Item -LiteralPath $p } else { Rename-Item -LiteralPath $p $n } } } # 예전 이름의 바탕화면 바로가기
+$c = $w.CreateShortcut((Join-Path $d $n)); $c.TargetPath = Join-Path $env:SystemRoot 'System32\\conhost.exe'
+$c.Arguments = '--headless "' + (Join-Path $h 'runtime\\node.exe') + '" "' + (Join-Path $h 'launch.mjs') + '"'; $c.WorkingDirectory = $h; $c.IconLocation = Join-Path $h 'icon.ico'; $c.Save()`;
+function addMenu() {
+  if (process.platform !== 'win32' || readJ(STATE, {}).menu || !fs.existsSync(path.join(HOME, 'runtime', 'node.exe'))) return;
+  execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(MENU, 'utf16le').toString('base64')], { env: { ...process.env, PV_HOME: HOME, PSModulePath: '' }, timeout: 60e3, windowsHide: true }, (e, o, er) => { if (e) console.error('시작 메뉴 등록 실패:', String(er || e.message).slice(0, 300)); else try { setState((s) => (s.menu = 1)); } catch { /* 다음에 다시 */ } });
+}
 function started() { // 창이 붙었으면 이 버전은 정상이다. 시작 파일을 맞추고 오래된 버전을 치운다
   if (!HOME) return; try {
     setState((s) => { if (s.current === VERSION) s.tries = 0; }); const a = path.join(ROOT, 'packaging', 'launch.mjs'), b = path.join(HOME, 'launch.mjs'), t = fs.readFileSync(a, 'utf8'); if (t !== fs.readFileSync(b, 'utf8')) writeAtomic(b, t);
-    const s = readJ(STATE, {}), keep = [VERSION, s.current, s.previous, s.next, '.tmp']; for (const v of fs.readdirSync(VERS)) if (!keep.includes(v)) fs.rmSync(path.join(VERS, v), { recursive: true, force: true });
+    const s = readJ(STATE, {}), keep = [VERSION, s.current, s.previous, s.next, '.tmp']; for (const v of fs.readdirSync(VERS)) if (!keep.includes(v)) fs.rmSync(path.join(VERS, v), { recursive: true, force: true }); addMenu();
   } catch (e) { console.error(e.message); }
 }
 function restart() {
@@ -255,7 +266,7 @@ function openWindow() { // 주소창 없는 전용 창. 크롬이 있으면 크�
   spawn(bin, [`--app=${url}`, `--user-data-dir=${path.join(BASE, 'window')}`, '--no-first-run', '--no-default-browser-check', '--window-size=1680,980', ...(E.PREVIZ_BROWSER_ARGS ? JSON.parse(E.PREVIZ_BROWSER_ARGS) : [])], { detached: true, stdio: 'ignore' }).unref();
 }
 async function main() {
-  if (!APP) { await listen(PORT); console.log(`프리비즈 스튜디오: http://localhost:${PORT}`); return; }
+  if (!APP) { await listen(PORT); console.log(`Moo-Previz: http://localhost:${PORT}`); return; }
   const take = +process.env.PREVIZ_TAKE; delete process.env.PREVIZ_TAKE; if (HOME) { setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 6 * 3600e3); }
   if (take) { PORT = take; for (let i = 0; i < 40; i++) try { await listen(PORT); setTimeout(() => seen || process.exit(1), 90e3); return; } catch { await new Promise((r) => setTimeout(r, 250)); } PORT = +(process.env.PORT || 5180); } // 업데이트 뒤 다시 켜기: 열려 있던 창이 같은 주소로 돌아온다
   for (let i = 0; i < 10; i++, PORT++) { // 같은 작업 폴더로 이미 켜져 있으면 그 서버에 창만 연다. 다른 프로그램이 쓰는 번호면 다음 번호로

@@ -1,7 +1,7 @@
 // AI 없이 바로 쓰는 배경·인물 자동 배치와 카메라 무브
 import { _t } from './i18n.js';
 import { app, commit, select } from './state.js';
-import { addObject, setKey, val, byId, clipOut, D2R, recolorAll, newCamera, addCut, nextCamName } from './model.js';
+import { addObject, setKey, val, byId, clipOut, D2R, recolorAll, newCamera, addCut, nextCamName, uid } from './model.js';
 import { rawPose, targetPoint } from './rig.js';
 
 const O = (type, name, pos, size, h = 0) => ({ type, name, pos, size, h });
@@ -57,6 +57,7 @@ export function demo(pr) { // 첫 실행 예제: 달리다 멈추는 인물을 �
   [['box', _t('건물 A'), [-7, 0, -8], [7, 7, 5]], ['box', _t('건물 B'), [2, 0, -9], [8, 10, 5]], ['box', _t('건물 C'), [11, 0, -8], [6, 6, 5]], ['car', _t('자동차'), [6.5, 0, -3.6], null], ['tree', _t('나무'), [-3.2, 0, -4], null], ['cylinder', _t('가로등'), [0.4, 0, -3.4], [0.18, 5, 0.18]]].forEach(([t, n, p, s]) => { const o = addObject(pr, t, { name: n }); ['x', 'y', 'z'].forEach((k, i) => { o.p['pos.' + k] = p[i]; if (s) o.p['scl.' + k] = s[i]; }); if (t === 'car') o.p['rot.h'] = 90; });
   const mk = (o, p) => { const c = newCamera(nextCamName(pr)); Object.assign(c, o); Object.assign(c.p, p); pr.cameras.push(c); return c; };
   const c1 = mk({ target: a.id, aimSpring: true }, { 'pos.x': 0, 'pos.y': 1.5, 'pos.z': 6.5, focal: 32, 'hh.amount': 60, 'aim.freq': 0.9, 'aim.damp': 0.28, 'aim.delay': 0.12 }), c2 = mk({ target: b.id }, { 'pos.x': 0.3, 'pos.y': 1.7, 'pos.z': 0.9, focal: 50, 'hh.amount': 25, 'frame.x': 0.25 });
-  setKey(c2, 'pos.x', 3.5, 0.3); setKey(c2, 'pos.x', 6, 1.0); addCut(pr, c1, { dur: 3.5, srcIn: 0 }); addCut(pr, c2, { dur: 2.5, srcIn: 3.5 }); return pr;
+  setKey(c2, 'pos.x', 3.5, 0.3); setKey(c2, 'pos.x', 6, 1.0); addCut(pr, c1, { dur: 3.5, srcIn: 0 }); addCut(pr, c2, { dur: 2.5, srcIn: 3.5 });
+  [[a, 'urgent', 0.5, _t('잠깐만, 기다려!')], [b, 'calm', 0.4, _t('왜 이렇게 늦었어?')]].forEach(([o, mood, at, text], i) => (pr.clips[i].lines = [{ id: uid('l'), who: o.id, text, at, mood, rate: null }])); return pr; // 대사 기능도 바로 보이게 컷마다 한 마디씩
 }
 void byId;

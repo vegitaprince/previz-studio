@@ -758,7 +758,6 @@ export default {
   "끄고 출력": "Export with it off",
   "언어": "Language",
   "AI 작업이나 출력이 끝난 뒤에 언어를 바꾸세요.": "Change the language after the AI job or export is done.",
-  "프리비즈 스튜디오": "Previz Studio",
   "프로젝트 탭": "Project tabs",
   "오브젝트 목록": "Object list",
   "자동: {}": "Auto: {}",
@@ -804,4 +803,6 @@ export default {
   "윈도우 설치 도구(winget)를 찾지 못했습니다. Microsoft Store에서 앱 설치 관리자를 설치하세요.": "The Windows installer tool (winget) was not found. Install App Installer from the Microsoft Store.",
   "설치하지 못했습니다. ": "Could not install. ",
   "AI 도구를 찾지 못했습니다. 다시 확인을 눌러 주세요.": "The AI tool was not found. Press Check again.",
+  "잠깐만, 기다려!": "Hold on, wait!",
+  "왜 이렇게 늦었어?": "What took you so long?",
 };

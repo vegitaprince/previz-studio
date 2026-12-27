@@ -1,4 +1,4 @@
-// 단독 실행 앱 만들기: node tools/build-app.mjs  → dist/프리비즈 스튜디오/프리비즈 스튜디오.exe
+// 단독 실행 앱 만들기: node tools/build-app.mjs  → dist/Moo-Previz/Moo-Previz.exe
 // Node 의 단일 실행 파일 기능으로 서버와 화면 파일을 exe 하나에 담고, 영상 출력용 ffmpeg 를 옆에 둔다. 내려받는 것은 없다
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,7 +6,7 @@ import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), NAME = '프리비즈 스튜디오', OUT = path.join(process.env.PREVIZ_OUT || path.join(ROOT, 'dist'), NAME), exe = path.join(OUT, NAME + '.exe');
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), NAME = 'Moo-Previz', OUT = path.join(process.env.PREVIZ_OUT || path.join(ROOT, 'dist'), NAME), exe = path.join(OUT, NAME + '.exe');
 if (process.platform !== 'win32') throw new Error('윈도우에서만 만들 수 있습니다.');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'previz-build-'));
 try {

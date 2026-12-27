@@ -14,6 +14,6 @@ export function te(m) {
   const k = Object.keys(D).filter((x) => /[.:] $/.test(x) && s.startsWith(x)).sort((a, b) => b.length - a.length)[0]; return k ? D[k] + te(s.slice(k.length)) : s;
 }
 if (typeof document !== 'undefined') {
-  document.documentElement.lang = LANG; document.title = _t('프리비즈 스튜디오');
+  document.documentElement.lang = LANG; document.title = 'Moo-Previz';
   for (const e of document.querySelectorAll('body > [aria-label], #side [aria-label]')) e.setAttribute('aria-label', _t(e.getAttribute('aria-label')));
 }

@@ -14,9 +14,9 @@ irm https://raw.githubusercontent.com/vegitaprince/previz-studio/main/install.ps
 
 1. 이 저장소의 최신 릴리스에서 앱을 받고 해시를 확인합니다.
 2. nodejs.org에서 Node.js를 받고 해시와 서명을 확인합니다. 이 앱 전용이라 PC에 설치된 다른 Node.js에는 영향이 없습니다.
-3. `%USERPROFILE%\PrevizStudio` 폴더에 풉니다.
+3. `%USERPROFILE%\Moo-Previz` 폴더에 풉니다. 이름을 바꾸기 전(1.0.1까지)에 설치한 PC에서는 쓰던 `PrevizStudio` 폴더를 그대로 씁니다.
 4. ffmpeg가 없으면 winget으로 설치합니다. 영상 출력에 필요합니다.
-5. 바탕화면에 바로가기를 만들고 앱을 켭니다.
+5. 바탕화면에 바로가기를 만들고 앱을 켭니다. 앱이 처음 켜질 때 시작 메뉴에도 등록됩니다.
 
 인터넷 속도에 따라 몇 분 걸릴 수 있으니, AI 도구로 실행할 때는 제한 시간을 10분으로 잡으세요.
 
@@ -37,4 +37,4 @@ AI 연출을 쓰려면 앱 왼쪽 위에서 Claude, GPT, Gemini 중 하나를 �
 
 ## 삭제
 
-앱을 닫고 바탕화면 바로가기와 `%USERPROFILE%\PrevizStudio` 폴더를 지웁니다. 만든 프로젝트는 그 안의 `data` 폴더에 있으니 필요하면 먼저 옮겨 두세요.
+앱을 닫고 바탕화면과 시작 메뉴의 바로가기, `%USERPROFILE%\Moo-Previz`(이전 설치는 `PrevizStudio`) 폴더를 지웁니다. 만든 프로젝트는 그 안의 `data` 폴더에 있으니 필요하면 먼저 옮겨 두세요.
