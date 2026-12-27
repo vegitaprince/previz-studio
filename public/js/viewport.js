@@ -25,13 +25,40 @@ export const quality = { level: 0, steps: [Math.min(devicePixelRatio, 2), 1, 0.7
 
 const proxy = new THREE.Object3D(); proxy.rotation.order = 'YXZ'; S.scene.add(proxy);
 export const nav = { key: null };
+// 뷰 오른쪽 아래 조작 버튼: 누른 채 끌면 바로 움직이고, 한 번 누르면 켜져서 뷰를 그냥 끌어도 그 동작을 한다
+let navTool = null; const NAV = {
+  orbit: ['orbit', _t('화면 회전'), _t('커서 아래 지점을 중심으로 돕니다'), 'l', _t('왼쪽 드래그'), '3'],
+  pan: ['hand', _t('화면 이동 (패닝)'), _t('보는 방향은 그대로 두고 상하좌우로 옮깁니다'), 'm', _t('가운데 드래그'), '1'],
+  dolly: ['zoom', _t('줌'), _t('커서 아래 지점으로 다가가거나 물러납니다'), 'r', _t('오른쪽 드래그'), '2'],
+};
+export const navOn = () => navTool;
+export function setNav(k) { if (navTool === k) return; navTool = k; panes.forEach((p) => { for (const n in NAV) { p.navB[n].classList.toggle('on', n === k); p.navB[n].setAttribute('aria-pressed', String(n === k)); } p.el.classList.toggle('nav', !!k); }); }
+const MOUSE = { l: 'M11 1.500V12H1.500V11A9.500 9.500 0 0111 1.500z', r: 'M11 1.500V12h9.500V11A9.500 9.500 0 0011 1.500z', m: 'M9 5a2 2 0 014 0v3a2 2 0 01-4 0z' };
+const mouse = (b) => { const e = h('span', { className: 'mouse', 'aria-hidden': 'true' }); e.innerHTML = `<svg viewBox="0 0 22 30" width="22" height="30" fill="none" stroke="currentColor" stroke-width="1.3"><path class="hit" d="${MOUSE[b]}"/><rect x="1.500" y="1.500" width="19" height="27" rx="9.500"/><path d="M1.500 12h19${b === 'm' ? '' : 'M11 1.500V12'}"/></svg>`; return e; };
+const lockMsg = () => _t('카메라 뷰가 잠겨 있습니다. 왼쪽 위 자물쇠를 풀면 움직일 수 있습니다');
+function navBar(p) {
+  p.navB = {}; p.navEl = h('div', { className: 'vnav', role: 'group', 'aria-label': _t('화면 조작') });
+  for (const kind in NAV) {
+    const [ic, name, what, btn, how, key] = NAV[kind]; let g = null, moved = false;
+    const stuck = () => isShot(p.view) && (locked(p) || !camOf(p)), b = p.navB[kind] = ib(ic, name, () => { if (moved) { moved = false; return; } if (stuck()) toast(lockMsg()); else setNav(navTool === kind ? null : kind); }, { size: 17 });
+    b.setAttribute('aria-label', name); b.setAttribute('aria-pressed', 'false');
+    b.tipBody = () => [h('b', {}, name), h('p', {}, what), h('div', { className: 'how' }, h('kbd', {}, 'Alt'), '+', mouse(btn), h('span', {}, how)), kind === 'dolly' ? h('p', {}, _t('마우스 휠로도 됩니다')) : null, h('p', {}, h('kbd', {}, key), ' ', _t('키를 누르고 드래그해도 됩니다')), h('p', {}, _t('이 버튼을 누른 채 끌거나, 한 번 눌러 켠 뒤 화면을 드래그해도 됩니다')), locked(p) ? h('p', { className: 'warn' }, lockMsg()) : isShot(p.view) ? h('p', {}, _t('움직인 뒤 ‘카메라에 적용’을 눌러야 카메라가 바뀝니다')) : null].filter(Boolean);
+    b.onpointerdown = (e) => { moved = false; if (e.button || stuck()) return; hoverPane = p; g = { x: e.clientX, y: e.clientY, piv: null }; b.setPointerCapture(e.pointerId); };
+    b.onpointermove = (e) => {
+      if (!g) return; const dx = e.clientX - g.x, dy = e.clientY - g.y; if (!moved) { if (Math.hypot(dx, dy) < 4) return; moved = true; saveView(p); const r = p.el.getBoundingClientRect(), f = isShot(p.view) ? fit(p) : { x: 0, y: 0, w: r.width, h: r.height }; g.piv = pivotFor(p, { clientX: r.left + f.x + f.w / 2, clientY: r.top + f.y + f.h / 2 }, kind); } // 버튼은 구석에 있으므로 화면 가운데를 중심점으로 쓴다
+      g.x = e.clientX; g.y = e.clientY; if (dx || dy) { move(p, kind, dx, dy, g.piv); if (p.free) p.free.all = e.shiftKey; }
+    };
+    b.onpointerup = b.onpointercancel = () => { g = null; }; p.navEl.append(b);
+  }
+  p.navFit = ib('fit', _t('전체 보기|H'), () => frameView(p), { size: 17 }); p.navEl.append(p.navFit, ib('maxi', _t('이 뷰만 크게 보기, 다시 누르면 원래대로|가운데 클릭'), () => toggleMax(p), { size: 17 })); p.el.append(p.navEl);
+}
 export const panes = ['persp', 'camera', 'top', 'front'].map((view, i) => {
   const el = document.createElement('div'); el.className = 'pane'; box.append(el);
   const surf = document.createElement('div'); surf.className = 'surf'; el.append(surf);
   const p = { i, view, el, surf, rect: { x: 0, y: 0, w: 1, h: 1 }, ed: { pos: new THREE.Vector3(7, 5, 10), h: 35, p: -20, depth: 13 }, or: { c: new THREE.Vector3(0, 1, 0), z: 14 }, undo: [],
     persp: new THREE.PerspectiveCamera(45, 1, 0.05, 900), ortho: new THREE.OrthographicCamera(-1, 1, 1, -1, -500, 900) };
   const hud = document.createElement('div'); hud.className = 'hud';
-  p.dd = h('select', { 'aria-label': _t('뷰 종류') }); p.info = h('span'); p.lock = ib('lock', '', () => setLock(!camLock)); hud.append(p.dd, p.lock, p.info); p.free = null; viewList(p); new ResizeObserver(() => el.style.setProperty('--hud', hud.offsetWidth + 'px')).observe(hud); /* 카메라 뷰 도구줄이 이만큼 자리를 비운다 */ p.dd.value = view; p.dd.onchange = () => { chooseView(p, p.dd.value); p.dd.blur(); }; el.append(hud);
+  p.dd = h('select', { 'aria-label': _t('뷰 종류') }); p.info = h('span'); p.lock = ib('lock', '', () => setLock(!camLock)); navBar(p); hud.append(p.dd, p.lock, p.info); p.free = null; viewList(p); new ResizeObserver(() => el.style.setProperty('--hud', hud.offsetWidth + 'px')).observe(hud); /* 카메라 뷰 도구줄이 이만큼 자리를 비운다 */ p.dd.value = view; p.dd.onchange = () => { chooseView(p, p.dd.value); p.dd.blur(); }; el.append(hud);
   p.bar = h('div', { className: 'fbar', hidden: true }, h('button', { type: 'button', className: 'pri', tip: _t('지금 보이는 시점을 이 카메라의 위치와 회전으로 넣습니다'), onclick: () => applyView(camOf(p), p) }, icon('check', 15), p.applyT = h('span', {}, _t('카메라에 적용'))), h('button', { type: 'button', tip: _t('움직인 시점을 버리고 카메라 시점으로 돌아갑니다'), onclick: () => { p.free = null; app.dirty = true; } }, icon('undo', 15), _t('취소'))); el.append(p.bar);
   p.frame = document.createElement('div'); p.frame.className = 'guide'; el.append(p.frame);
   p.gizmo = new TransformControls(p.persp, surf); p.gizmo.setSize(0.85);
@@ -44,7 +71,7 @@ function viewList(p) { // 뷰 고르기 목록: 기본 뷰와 컷별 카메라
   const pr = app.project, cams = [...new Set(pr.clips.map((c) => c.cam))].map((id) => byId(pr, id)).filter(Boolean), sig = JSON.stringify(cams.map((c) => [c.id, c.name])); if (p.listSig !== sig) { p.listSig = sig; p.dd.replaceChildren(...Object.entries(VIEWS).map(([k, n]) => h('option', { value: k }, n)), h('optgroup', { label: _t('컷별 카메라') }, cams.map((c) => h('option', { value: 'cut:' + c.id }, c.name)))); }
   if (p.view.startsWith('cut:') && !cams.some((c) => 'cut:' + c.id === p.view)) { p.view = 'persp'; p.free = null; } p.dd.value = p.view; showLock(p);
 }
-function showLock(p) { p.lock.hidden = p.view !== 'camera'; p.lock.replaceChildren(icon(camLock ? 'lock' : 'unlock', 17)); p.lock.classList.toggle('on', !camLock); tip(p.lock, camLock ? _t('잠겨 있어 카메라를 움직일 수 없습니다. 누르면 잠금 해제') : _t('잠금이 풀려 있습니다. 누르면 다시 잠급니다')); p.lock.setAttribute('aria-label', camLock ? _t('카메라 뷰 잠금 해제') : _t('카메라 뷰 잠그기')); p.el.classList.toggle('locked', locked(p)); }
+function showLock(p) { p.lock.hidden = p.view !== 'camera'; p.lock.replaceChildren(icon(camLock ? 'lock' : 'unlock', 17)); p.lock.classList.toggle('on', !camLock); tip(p.lock, camLock ? _t('잠겨 있어 카메라를 움직일 수 없습니다. 누르면 잠금 해제') : _t('잠금이 풀려 있습니다. 누르면 다시 잠급니다')); p.lock.setAttribute('aria-label', camLock ? _t('카메라 뷰 잠금 해제') : _t('카메라 뷰 잠그기')); p.el.classList.toggle('locked', locked(p)); p.navB.orbit.hidden = p.view !== 'persp' && !isShot(p.view); p.navFit.hidden = isShot(p.view); }
 export function setLock(v) { camLock = v; panes.forEach((p) => { if (v && p.view === 'camera') p.free = null; if (!v && p.view === 'camera') lastPane = p; showLock(p); }); if (!v) toast(_t('카메라 뷰를 드래그해서 움직인 뒤 ‘카메라에 적용’을 누르세요.')); app.dirty = true; }
 function chooseView(p, v) { // 컷 카메라를 고르면 재생 위치를 그 컷으로 옮기고 속성 창에 그 카메라를 띄운다
   setView(p, v); lastPane = p; if (!v.startsWith('cut:')) return; const id = v.slice(4), q = layout(app.project).find((k) => k.clip.cam === id); if (q && activeCam()?.id !== id) { app.playing = false; setEditT(q.start); } select(id, 'set', { pin: true });
@@ -110,6 +137,7 @@ export function render(frame) {
   const H = box.clientHeight;
   for (const p of panes) {
     if (!p.on) continue;
+    const nb = (p === barPane ? CB.bottom.offsetHeight : 0) + 7 + 'px'; if (p.navEl.style.bottom !== nb) p.navEl.style.bottom = nb;
     const isCam = isShot(p.view), r = p.rect, cam = isCam ? camOf(p) : null; if (!isCam || !cam || !freeOf(p)) p.bar.hidden = true;
     p.frame.style.display = isCam ? '' : 'none'; p.el.classList.toggle('cam', isCam);
     if (isCam) {
@@ -193,6 +221,7 @@ function shotPivot(p, e, kind) {
   const cam = camOf(p), pos = freeOf(p)?.pos || rawPose(app.project, cam, app.sceneT).pos, tp = targetPoint(app.project, cam, app.sceneT); if (tp && kind === 'orbit') return tp.clone();
   const q = pivotAt(p, e), max = tp ? tp.distanceTo(pos) : 8, d = q.clone().sub(pos); return d.length() > max ? d.setLength(max).add(pos) : q;
 }
+function pivotFor(p, e, kind) { const piv = isShot(p.view) ? shotPivot(p, e, kind) : pivotAt(p, e); if (piv && p.view === 'persp') p.ed.depth = clamp(piv.distanceTo(p.ed.pos), 0.5, 200); return piv; }
 const qOf = (h, p) => new THREE.Quaternion().setFromEuler(new THREE.Euler(p * D2R, h * D2R, 0, 'YXZ'));
 function startFree(p) { const cam = camOf(p); if (app.playing) app.playing = false; if (!freeOf(p)) { const r = rawPose(app.project, cam, app.sceneT); p.free = { cam: cam.id, pos: r.pos, h: r.h, p: r.p, b: r.b }; if (panelCam()?.id !== cam.id || !app.sels.has(cam.id)) select(cam.id, 'set', { pin: true }); } return p.free; }
 function move(p, kind, dx, dy, piv) {
@@ -223,15 +252,14 @@ function bindNav(p) {
   el.addEventListener('pointerdown', (e) => {
     document.activeElement?.blur?.(); hoverPane = p; ctrlAtDown = e.ctrlKey;
     let kind = null;
-    if (e.altKey) kind = ['orbit', 'pan', 'dolly'][e.button]; else if (nav.key && e.button === 0) kind = { 1: 'pan', 2: 'dolly', 3: 'orbit' }[nav.key]; else if (e.button === 1) kind = 'pan';
+    if (e.altKey) kind = ['orbit', 'pan', 'dolly'][e.button]; else if (nav.key && e.button === 0) kind = { 1: 'pan', 2: 'dolly', 3: 'orbit' }[nav.key]; else if (navTool && e.button === 0) kind = navTool; else if (e.button === 1) kind = 'pan';
     if (!kind && !(e.button === 0)) return;
     if (isShot(p.view) && !locked(p) && camOf(p)) kind ||= byId(app.project, camOf(p).target) ? 'orbit' : 'look'; // 카메라 뷰에서는 그냥 끌어도 움직인다
-    else if (isShot(p.view)) { if (e.button === 1 && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); toggleMax(p); } return; } // 잠긴 출력 뷰: 중클릭 최대화만
+    else if (isShot(p.view)) { if (e.button === 1 && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); toggleMax(p); } else if (navTool && !e.button) toast(lockMsg()); return; } // 잠긴 출력 뷰: 중클릭 최대화만
     if (kind) {
       e.preventDefault(); e.stopImmediatePropagation(); p.gizmo.enabled = false;
       if (kind === 'orbit' && p.view !== 'persp' && !isShot(p.view)) kind = 'pan';
-      saveView(p); const piv = isShot(p.view) ? shotPivot(p, e, kind) : pivotAt(p, e);
-      if (piv && p.view === 'persp') p.ed.depth = clamp(piv.distanceTo(p.ed.pos), 0.5, 200);
+      saveView(p); const piv = pivotFor(p, e, kind);
       g = { kind, piv, x: e.clientX, y: e.clientY, d: 0, btn: e.button, alt: e.altKey };
     } else if (p.gizmo.axis && p.gizmo.object && p.gizmo.enabled) return; // 기즈모가 처리
     else g = { kind: 'pick', x: e.clientX, y: e.clientY, d: 0 };

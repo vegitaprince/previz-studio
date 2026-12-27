@@ -4,7 +4,7 @@ import { newProject, newFilters, byId, clipAt, layout, totalDur, clipOut, sceneE
 import { handCams } from './hand.js';
 
 export const app = {
-  project: newProject(), sel: null, sels: new Set(), camPin: null, tool: 'move', tab: 'cuts', trimMode: 'trim', trimHeld: null, lineSel: null, objKeys: false, moveAll: false, moveHeld: false, // objKeys: 컷 길이에 오브젝트 키도 맞춤, moveAll: 끌면 키 전체 이동 (moveHeld = Shift 로 잠깐)
+  project: newProject(), sel: null, sels: new Set(), camPin: null, tool: 'move', tab: 'cuts', trimMode: 'trim', trimHeld: null, lineSel: null, objKeys: false, moveAll: true, moveHeld: false, // objKeys: 컷 길이에 오브젝트 키도 맞춤, moveAll: 끌면 키 전체 이동(기본), 끄면 지금 프레임에 키 생성 (moveHeld = Shift 로 잠깐)
   editT: 0, sceneT: 0, playing: false, loop: true, autokey: false,
   rev: 1, dirty: true, bypassRig: false, showRig: true, hover: 'view',
   keySel: new Set(), docs: [], doc: null,

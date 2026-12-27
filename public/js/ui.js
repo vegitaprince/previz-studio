@@ -14,7 +14,7 @@ export function tip(e, text) { e.dataset.tip = text; if (!e.textContent.trim()) 
 const tipEl = h('div', { id: 'tip', role: 'tooltip', hidden: true }); document.body.append(tipEl); let tipT = 0, tipFor = null, tipLast = 0;
 export function hideTip() { clearTimeout(tipT); if (!tipEl.hidden) tipLast = performance.now(); tipEl.hidden = true; tipFor = null; }
 function showTip(e) {
-  const [a, b] = e.dataset.tip.split('|'); tipEl.replaceChildren(a, ...(b ? [h('kbd', {}, b)] : [])); tipEl.hidden = false; const r = e.getBoundingClientRect(), t = tipEl.getBoundingClientRect();
+  const [a, b] = e.dataset.tip.split('|'), rich = e.tipBody?.(); tipEl.classList.toggle('rich', !!rich); tipEl.replaceChildren(...(rich || [a, ...(b ? [h('kbd', {}, b)] : [])])); tipEl.hidden = false; const r = e.getBoundingClientRect(), t = tipEl.getBoundingClientRect();
   tipEl.style.left = clamp(r.left + r.width / 2 - t.width / 2, 6, innerWidth - t.width - 6) + 'px'; tipEl.style.top = (r.bottom + t.height + 10 > innerHeight ? r.top - t.height - 7 : r.bottom + 7) + 'px';
 }
 document.addEventListener('pointerover', (v) => { const e = v.target.closest?.('[data-tip]'); if (e === tipFor) return; hideTip(); if (!e || v.buttons) return; tipFor = e; tipT = setTimeout(() => e.isConnected && showTip(e), performance.now() - tipLast < 300 ? 40 : 380); });
