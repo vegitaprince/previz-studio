@@ -159,31 +159,66 @@ export function handFacts(pr, more) {
 const level = (d) => { const v = parseFloat(d.find((s) => s.startsWith('카메라 높이 '))?.slice(7)); return v < 0.7 ? ['바닥 가까이 낮은 카메라'] : v > 2.5 ? ['높은 위치의 카메라'] : []; };
 export const handSheet = (hand, brief) => hand.map((h) => `컷 ${h.i + 1}: ${[...(brief ? [...level(h.now), ...briefCam(h.now)] : h.now), ...h.view.map((v) => v.replace(', ', ' '))].join(', ')}`).join('\n');
 export const damaged = (f) => f.on && (f.mosaic > 0 || f.jpeg > 25 || f.down > 15 || f.blur > 15 || f.grain > 30);
-export function previzGuide(pr, tag = '@video1', lang = 'ko', brief = false) { // 원본 프롬프트의 언어로 쓴다
+// 이름 풀이 "HERO (@image1, grey coat)"를 이름 · 참조 번호 · 외형으로 나눈다. 간략히에서는 외형을 뺀다: 본문의 인물 설명에 이미 있다
+const TAGS = /@\p{L}+[ _]?\d+|\[(?:image|img|이미지|画像|video|영상|動画)[ _]?\d+\]/giu;
+function parts(v) { const tags = [...new Set(v.match(TAGS) || [])], s = v.replace(TAGS, '\u0001'), i = s.search(/[(（,、\u0001]/), name = (i < 0 ? s : s.slice(0, i)).trim(); return { name, tags, rest: i < 0 ? '' : s.slice(i).replace(/[()（）\u0001]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s,、]+|[\s,、]+$/g, '').replace(/\s+,/g, ',') }; }
+const joined = (p, rest) => { const x = [p.tags.join(' '), rest].filter(Boolean).join(', '); return p.name + (x ? ` (${x})` : ''); };
+export const shortName = (v) => { const p = parts(v); return p.name ? joined(p, '') : v; };
+export const renamed = (full, short) => { const p = parts(short); return p.name && full ? joined(p, p.rest || parts(full).rest) : short; }; // 간략히에서 고친 이름을 외형 설명은 살린 채 옮긴다
+export function previzGuide(pr, tag = '@video1', lang = 'ko', brief = false, names = {}) { // 원본 프롬프트의 언어로 쓴다. names: 프롬프트에서 부르는 이름('k:'=인물·주요, 'b:'=배경)
   const { key, bg } = castMap(pr), ko = lang === 'ko', ja = lang === 'ja', i = LX[lang], C = (c) => colorName(c, lang), of = ja ? 'の' : ' ', base = key.map((k) => `${C(k.color)}${of}${SHAPE[k.type]?.[i] || SHAPE.box[i]}`);
   const sideOf = (k) => (k.x < -0.25 ? 0 : k.x > 0.25 ? 2 : 1), mate = (k) => (!['person', 'char'].includes(k.type) ? [] : key).filter((q) => ['person', 'char'].includes(q.type) && q.cut === k.cut && q.first === k.first && sideOf(q) === sideOf(k)).sort((p, q) => p.x - q.x); // 같은 자리에 여럿이면 왼쪽부터 순서를 적는다
   const nth = (k) => { const m = mate(k), n = m.indexOf(k) + 1; return m.length < 2 ? '' : ko ? `, 그중 왼쪽에서 ${['첫', '두', '세', '네'][n - 1] || n} 번째` : ja ? `、そのうち左から${n}番目` : `, number ${n} from the left there`; };
   const at = (k) => at0(k) + nth(k), at0 = (k) => (ko ? `컷 ${k.cut}${k.first ? ' 시작 때' : '에서'} 화면 ${k.x < -0.25 ? '왼쪽' : k.x > 0.25 ? '오른쪽' : '가운데'}` : ja ? `カット${k.cut}${k.first ? 'の開始時に' : 'で'}画面${k.x < -0.25 ? '左' : k.x > 0.25 ? '右' : '中央'}` : `${k.x < -0.25 ? 'left' : k.x > 0.25 ? 'right' : 'centre'} of frame ${k.first ? 'as' : 'in'} shot ${k.cut}${k.first ? ' opens' : ''}`);
   const cols = (g) => { const u = [...new Set(g.colors.map(C))]; return u.slice(0, 4).join(', ') + (u.length > 4 ? (ko ? ' 등' : ja ? 'など' : ' and others') : ''); }, S = (g) => SHAPE[g.type]?.[i] || SHAPE.box[i];
   const same = [...bg.reduce((m, g) => { const k = `${cols(g)}${of}${S(g)}`; (m.get(k) || m.set(k, []).get(k)).push(g.name); return m; }, new Map())]; // 배경이 무채색이면 색 이름이 겹치므로 같은 표현끼리 묶는다
-  const hurt = damaged(pr.filters), out = [], short = () => brief && out.push(ko ? `아래 글의 카메라 설명은 요약이며, 실제 카메라 움직임은 ${tag}을 따른다.` : ja ? `下の文章のカメラ説明は要約で、実際のカメラの動きは${tag}に従う。` : `Camera notes in the text below are only a summary; the actual camera work is in ${tag}.`);
+  const kn = (k) => { const v = names['k:' + k.name]; return v ? (brief ? shortName(v) : v) : k.name; }, bn = (v) => v.map((n) => names['b:' + n] || n), hurt = damaged(pr.filters), out = [], short = () => brief && out.push(ko ? `아래 글의 카메라 설명은 요약이며, 실제 카메라 움직임은 ${tag}을 따른다.` : ja ? `下の文章のカメラ説明は要約で、実際のカメラの動きは${tag}に従う。` : `Camera notes in the text below are only a summary; the actual camera work is in ${tag}.`);
   if (ko) {
     out.push('[참조 영상 역할]', `${tag}은 3D 프리비즈(단순한 화이트모델) 영상이며, 이 영상 전체의 카메라와 배치 기준이다. 카메라 위치와 이동 경로, 속도 변화, 렌즈 화각과 샷 크기, 컷 순서와 전환 시점, 인물과 오브젝트의 위치·동선·방향·앞뒤 가림 관계를 ${tag} 그대로 따른다. 컷을 더하거나 빼지 않고, 카메라 움직임을 새로 만들지 않는다.`, `${tag}의 단색, 단순한 도형, 매끈한 재질, 격자 바닥, 빈 하늘은 자리 표시일 뿐이므로 결과 영상에 나타나지 않는다. 생김새, 의상, 재질, 배경, 조명은 아래 설명과 참조 이미지를 따르고, 인물은 모형의 뻣뻣한 자세가 아니라 실제 사람처럼 움직인다.`); if (key.some((k) => k.act)) out.push(`${key.filter((k) => k.act).map((k) => k.name).join(', ')}의 몸동작(자세, 팔다리 움직임, 타이밍)은 ${tag}의 캐릭터 모델을 그대로 따른다.`);
     if (hurt) out.push(`${tag}의 네모난 픽셀 블록, 흐림, 노이즈는 압축 손상이며 장면의 일부가 아니다. 손상되기 전의 원본을 되살리듯 선명하게 만든다.`);
-    short(); out.push('', '[컬러 대응]', ...key.map((k, n) => `${tag}의 ${base[n]} = ${k.name} (${at(k)})`)); if (bg.length) out.push('배경: ' + same.map(([k, v]) => `${k} = ${v.join(', ')}`).join(' / '));
+    short(); out.push('', '[컬러 대응]', ...key.map((k, n) => `${tag}의 ${base[n]} = ${kn(k)} (${at(k)})`)); if (bg.length) out.push('배경: ' + same.map(([k, v]) => `${k} = ${bn(v).join(', ')}`).join(' / '));
   } else if (ja) {
     out.push('[参照動画の役割]', `${tag}は3Dプリビズ(単純なホワイトモデル)動画で、この動画全体のカメラと配置の基準である。カメラの位置と移動経路、速度の変化、レンズの画角とショットサイズ、カットの順番と切り替えのタイミング、人物とオブジェクトの位置・動線・向き・前後の重なりは${tag}にそのまま従う。カットを足したり減らしたりせず、カメラの動きを新しく作らない。`, `${tag}の単色、単純な図形、なめらかな質感、グリッドの床、何もない空は仮の表示なので、完成した動画には出さない。外見、衣装、質感、背景、照明は下の説明と参照画像に従い、人物は模型の硬い姿勢ではなく実際の人間のように動く。`); if (key.some((k) => k.act)) out.push(`${key.filter((k) => k.act).map((k) => k.name).join('、')}の体の動き(姿勢、手足の動き、タイミング)は${tag}のキャラクターモデルにそのまま従う。`);
     if (hurt) out.push(`${tag}の四角いピクセルブロック、ぼけ、ノイズは圧縮による劣化で、場面の一部ではない。劣化する前の元映像を復元するように鮮明に作る。`);
-    short(); out.push('', '[カラー対応]', ...key.map((k, n) => `${tag}の${base[n]} = ${k.name} (${at(k)})`)); if (bg.length) out.push('背景: ' + same.map(([k, v]) => `${k} = ${v.join('、')}`).join(' / '));
+    short(); out.push('', '[カラー対応]', ...key.map((k, n) => `${tag}の${base[n]} = ${kn(k)} (${at(k)})`)); if (bg.length) out.push('背景: ' + same.map(([k, v]) => `${k} = ${bn(v).join('、')}`).join(' / '));
   } else {
     out.push('[Reference video role]', `${tag} is a 3D previz (simple clay-model) video and the only reference for camera and blocking. Follow ${tag} exactly for camera position, path and speed changes, lens and shot size, shot order and cut timing, and for the position, path, facing and occlusion of every person and object. Do not add or remove shots and do not invent camera moves.`, `The flat colours, primitive shapes, smooth materials, grid floor and empty sky in ${tag} are placeholders and must not appear in the result. Take appearance, wardrobe, materials, setting and lighting from the description and reference images below. People move like real people, not like stiff mannequins.`); if (key.some((k) => k.act)) out.push(`For ${key.filter((k) => k.act).map((k) => k.name).join(', ')}, follow the body motion of the character model in ${tag} exactly: poses, limb movement and timing.`);
     if (hurt) out.push(`The pixel blocks, blur and noise in ${tag} are compression damage, not part of the scene. Restore a clean, sharp picture as if recovering the undamaged original.`);
-    short(); out.push('', '[Colour mapping]', ...key.map((k, n) => `The ${base[n]} in ${tag} = ${k.name} (${at(k)})`)); if (bg.length) out.push('Background: ' + same.map(([k, v]) => `${k} = ${v.join(', ')}`).join(' / '));
+    short(); out.push('', '[Colour mapping]', ...key.map((k, n) => `The ${base[n]} in ${tag} = ${kn(k)} (${at(k)})`)); if (bg.length) out.push('Background: ' + same.map(([k, v]) => `${k} = ${bn(v).join(', ')}`).join(' / '));
   }
-  return { text: out.join('\n'), marks: base };
+  const twin = [...base.reduce((m, b, n) => m.set(b, [...(m.get(b) || []), key[n].name]), new Map())].filter(([, v]) => v.length > 1);
+  return { text: out.join('\n'), marks: base, keys: key.map((k) => k.name), bgs: same.map(([, v]) => v), twin }; // twin: 색과 모양이 같아 글로 구별되지 않는 것
 }
-// 안내문이 빠졌거나 일부만 남았으면 앞에 다시 붙인다
-export const withGuide = (text, g, tag) => (text.includes(tag) && g.marks.every((m) => text.includes(m)) ? text : `${g.text}\n\n${text}`);
+// 안내문과 컬러 대응은 앱이 씬에서 직접 쓴다. AI가 쓴 것이나 예전 것은 찾아서 통째로 바꾼다
+const ROLE = /^\[(참조 영상 역할|Reference video role|参照動画の役割)\]\s*$/i, CMAP = /^\[(컬러 대응|Colou?r mapping|カラー対応)\]\s*$/i, HEAD = /^\[[^\]]*\]\s*$/, BG = /^(배경|Background|背景)\s*[:：]\s*/;
+function guideSpans(L) { // 안내문이 차지하는 줄 범위. 컬러 대응은 빈 줄이나 다음 제목에서 끝난다
+  const S = []; for (let i = 0; i < L.length; i++) {
+    let a = i, m = i; if (ROLE.test(L[i])) { m = L.findIndex((x, j) => j > i && HEAD.test(x)); if (m < 0 || !CMAP.test(L[m])) continue; } else if (!CMAP.test(L[i])) continue;
+    let b = m + 1; while (b < L.length && L[b].trim() && !HEAD.test(L[b])) b++; while (a > 0 && (!L[a - 1].trim() || /^#*\s*PREVIZ GUIDE\s*$/i.test(L[a - 1]))) a--; while (b < L.length && !L[b].trim()) b++; S.push([a, b, m]); i = b - 1;
+  } return S;
+}
+export function withGuide(text, g) {
+  const L = text.replace(/\r\n/g, '\n').split('\n'), S = guideSpans(L); if (!S.length) return `${g.text}\n\n${text.replace(/^\s+/, '')}`;
+  const pre = L.slice(0, S[0][0]).join('\n'), rest = L.slice(S[0][1]).filter((_, i) => !S.slice(1).some(([a, b]) => i + S[0][1] >= a && i + S[0][1] < b)).join('\n'); return `${pre ? pre + '\n\n' : ''}${g.text}${rest ? '\n\n' + rest : ''}`;
+}
+// 글에 적힌 대응표에서 이름을 읽는다. guide는 같은 줄 순서의 기준 안내문, keys·bgs는 그 줄의 씬 이름(없으면 기준 안내문의 이름)
+export function readNames(text, guide, keys, bgs) {
+  const rows = (t) => { const L = (t || '').replace(/\r\n/g, '\n').split('\n'), s = guideSpans(L)[0]; return s ? L.slice(s[2] + 1, s[1]).filter((x) => x.trim()) : []; }, cut = (r) => { const i = r.indexOf(' = '); return i < 0 ? [r, ''] : [r.slice(0, i), r.slice(i + 3)]; }, nm = (r) => r.match(/^(.*\S) \([^()]*\)\s*$/)?.[1], A = rows(text), B = rows(guide), a = A.filter((r) => !BG.test(r)).map(cut), b = B.filter((r) => !BG.test(r)).map(cut), out = {};
+  if (a.length === b.length && a.every((r, i) => r[0] === b[i][0])) a.forEach((r, i) => { const v = nm(r[1]), k = keys ? keys[i] : nm(b[i][1]); if (v && k) out['k:' + k] = v; });
+  const part = (R) => { const r = R.find((x) => BG.test(x)); return r ? r.replace(BG, '').split(' / ').map(cut) : []; }, P = part(A), Q = part(B), sp = (s) => s.split(/, |、/);
+  if (P.length === Q.length && P.every((r, i) => r[0] === Q[i][0])) P.forEach((r, i) => { const v = sp(r[1]), k = bgs ? bgs[i] : sp(Q[i][1]); if (k && v.length === k.length) k.forEach((n, j) => { if (v[j].trim()) out['b:' + n] = v[j].trim(); }); }); return out;
+}
+// 참조 번호(@image1, [Image 1] 등): 원본에 있던 것이 빠지거나 없던 것이 생겼는지 본다
+const refs = (t, skip) => { const n = (s) => s.toLowerCase().replace(/[\s_]/g, ''), m = new Map(); for (const [x] of t.matchAll(/@\p{L}+[ _]?\d+|\[(?:image|img|이미지|画像|video|영상|動画|audio|음성|音声)[ _]?\d+\]/giu)) if (!skip(n(x))) m.set(n(x), m.get(n(x)) || x); return m; };
+export function refDiff(original, text, tag, noVideo) { const v = (tag || '').toLowerCase().replace(/[\s_]/g, ''), skip = (x) => x === v || (noVideo && /^[@[](video|영상|動画)/.test(x)), a = refs(original, skip), b = refs(text, skip); return { lost: [...a].filter(([k]) => !b.has(k)).map((x) => x[1]), extra: [...b].filter(([k]) => !a.has(k)).map((x) => x[1]) }; }
+export const retag = (s, was, now) => s.replace(new RegExp(was.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (/\d$/.test(was) ? '(?!\\d)' : ''), 'g'), () => now); // @video1을 바꿀 때 @video10은 두는 것까지
+// AI에게는 대응표를 맡기지 않고, 프롬프트에서 부르는 이름만 따로 받는다
+export const askNames = (g, names = {}) => [...g.keys.map((n) => ['k:' + n, n]), ...[...new Set(g.bgs.flat())].map((n) => ['b:' + n, n])].filter(([k]) => !names[k]).map(([k, n], i) => ({ id: (k[0] === 'k' ? 'P' : 'B') + (i + 1), key: k, name: n }));
+export function readReply(t, ask, original, tag) {
+  const i = t.search(/^\s*=+\s*PROMPT\s*=+\s*$/m), top = i < 0 ? t : t.slice(0, i), names = {}, row = /^\s*[-*]?\s*([PB]\d+)\s*\|([^|\n]*)\|(.*)$/gm;
+  for (const [, id, was, to] of top.matchAll(row)) { const q = ask.find((x) => x.name === was.trim() && x.id[0] === id[0]) , v = q?.key[0] === 'b' ? to.replace(/\s*[,、/=]\s*/g, ' ').trim() : to.replace(/\s+=\s+/g, ' ').trim(); if (q && v && v.length <= 200 && !refDiff(original, v, tag).extra.length) names[q.key] = v; } // 씬 이름이 함께 맞아야 받아들인다
+  const body = (i < 0 ? t.replace(row, '').replace(/^\s*=+\s*NAMES\s*=+\s*$/m, '') : t.slice(i).replace(/^\s*=+\s*PROMPT\s*=+\s*\n?/, '')).trim(), L = body.split('\n'), S = guideSpans(L); return { names, body: L.filter((_, j) => !S.some(([a, b]) => j >= a && j < b)).join('\n').trim() };
+}
 export const cutSheet = (f) => f.cuts.map((c, i) => `컷 ${i + 1} (${sec(c.start)}~${sec(c.end)}): ${oneName(c.d.join(', '), f.objects)}`).join('\n');
 // 프리비즈 모형은 연기하지 않는다. 원본의 연기와 동작은 바뀐 것이 아니므로 그대로 남긴다
 const KEEP = `- PERFORMANCE IS PROTECTED. The previz figures are stiff stand-ins: they show only position, path, height and heading. They never show gestures, hands, posture, footwork, facial expression, emotion, prop handling, contact between bodies, physics, damage, dialogue or sound. Something missing from the previz is therefore NOT a change. Carry over every such action and detail from the original, in its own shot, in the same order, with the same cause and effect, and as specific as it was written. Do not summarise, soften or merge them.
@@ -224,7 +259,7 @@ ${deg(staging)}
 const BRIEF = (tag) => `- CAMERA IS BRIEF. This rule wins over every other rule about keeping wording. ${tag} already shows the camera, so repeating it only makes the prompt longer. In EVERY shot, also in shots that CHANGES does not mention, reduce the camera description to one short phrase of at most 10 words: shot size or angle plus the main move, for example "low side-on tracking shot, handheld". Delete lens and field-of-view values, camera height, camera distance, degrees, path, speed and easing. Keep time codes and cuts.
 - In general sections about camera, edit or screen space, delete only what ${tag} already shows: operator distance, framing, lens, camera side, camera moves. Keep what it cannot show: film look, handheld texture, how the frame reacts to impacts, motion blur, transitions. Where subjects are in frame, which way they face and where they move is blocking, not camera: keep it.
 - Shorten nothing but camera wording. Actions, acting, physics, appearance, sound and things to avoid stay complete.`;
-export function rewritePrompt(original, before, now, diff, guide, tag, lang = 'ko', brief = false, hand = []) {
+export function rewritePrompt(original, before, now, diff, guide, tag, lang = 'ko', brief = false, hand = [], ask = []) {
   if (brief) { now = briefFacts(now); diff = before ? diffFacts(briefFacts(before), now) : diff; }
   return `You revise prompts for AI video generation. ${original ? 'The user wrote ORIGINAL PROMPT, a 3D previz was built from it, and the user then changed the previz by hand. Rewrite the original prompt so that it matches the previz as it is NOW.' : `There is no original prompt. Write a complete prompt in ${LN[lang]} that matches the previz: one passage per cut with time codes, subject action, camera and setting. Do not invent plot, dialogue or a visual style that the facts do not support.`} The previz video itself is attached to the generation as ${tag}.
 
@@ -232,13 +267,15 @@ Rules:
 - Keep the original language, format, section order, headings, reference tags such as @이미지1, tone, character, costume, lighting, sound, dialogue and style text. Change only what CHANGES contradicts or adds: cut count, order, durations and time codes, ${brief ? '' : 'lens, camera height, distance, angle, movement and speed, '}subject positions, paths and facing.
 ${original ? (brief ? KEEP.replace(/\n- If the original gives lenses.*$/, '') : KEEP) : ''}
 ${brief ? BRIEF(tag) + '\n' : ''}${HAND(hand, brief)}${twins(now)}- Recompute every time code and total duration from CURRENT CUTS. If cuts were added or removed, add or remove their passages in the same style as the others.
-- Start the finished prompt with the two sections of PREVIZ GUIDE, in the prompt's language. Keep the first section word for word. In the colour mapping keep every line, every colour, shape and ${tag} exactly, but on the right side write the name the prompt itself uses for that person or object, followed by its reference tag (such as @image1) and 3-8 words of appearance if the original gives them. Never swap colours between subjects.
-- After the guide, the rest of the prompt describes the finished film, not the previz: real people, places and materials, never "red figure" or "grey box". Use the same subject names as the mapping so the model can connect them.
+- The app puts PREVIZ GUIDE in front of your text by itself. Do NOT write it, repeat it or refer to its headings; start directly with the prompt.
+- Reference tags such as @image1 are tied to the order of the attached files. Copy every tag of the original exactly, with the same number for the same thing. Never renumber, correct, add or drop one, even if the original looks inconsistent.
+- The prompt describes the finished film, not the previz: real people, places and materials, never "red figure" or "grey box". Use the same subject names as the mapping so the model can connect them.
 - The written camera, timing and blocking must agree with ${tag}. ${brief ? 'Spell out' : "Name each cut's camera move and how its speed develops in a few words, and spell out"} what each person does over time, because the figures in the previz do not act.
 - Turn coordinates into natural staging words a video model understands (left, right, foreground, metres away, walks toward camera). Never output raw coordinates or ids. Do not mention that anything was changed.
-${brief ? '' : "- If the original has no camera or timing detail, add it briefly in the original's style.\n"}- Do not use tools. Reply with the finished prompt text only, without quotes, comments or a code fence.
-
-## PREVIZ GUIDE
+${brief ? '' : "- If the original has no camera or timing detail, add it briefly in the original's style.\n"}- Do not use tools. ${ask.length ? `Reply in exactly two parts, without quotes, comments or a code fence. Part 1: the line ===NAMES===, then every line of NAMES TO FILL copied exactly, with the last field filled in: what the prompt itself calls that person or object, in the prompt's language. For P lines add its reference tag and 3-8 words of appearance if the original gives them, such as: HERO (@image1, tall man in a grey coat). For B lines write only a short name without commas. Part 2: the line ===PROMPT===, then the finished prompt text.` : 'Reply with the finished prompt text only, without quotes, comments or a code fence.'}
+${ask.length ? `
+## NAMES TO FILL (id | name in the previz | name in the prompt)\n${ask.map((q) => `${q.id} | ${q.name} | `).join('\n')}\n` : ''}
+## PREVIZ GUIDE (added by the app, for your information)
 ${guide}
 
 ## ORIGINAL PROMPT

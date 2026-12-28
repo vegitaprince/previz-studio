@@ -61,6 +61,7 @@ export function touch() { app.rev++; emit('change'); }
 
 // ── 실행 취소 (탭마다 따로, 100단계 또는 24MB까지) ──
 export function commit(struct = false) {
+  const tint = () => app.project.objects.map((o) => o.color).join(), was = tint(); syncColors(app.project); if (tint() !== was) struct = true; // 손으로 고쳐 같은 인물이 된 것도 바로 한 색으로
   const d = app.doc, s = JSON.stringify(app.project);
   if (s !== d.hist[d.hi]) {
     d.hist.length = d.hi + 1; d.hist.push(s); let size = 0, keep = 0; for (let i = d.hist.length - 1; i >= 0 && keep < 100; i--) { size += d.hist[i].length * 2; if (size > 24e6 && keep > 1) break; keep++; }

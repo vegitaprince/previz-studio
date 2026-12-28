@@ -273,7 +273,11 @@ export function subject(pr, o, seen = []) { // 이 오브젝트가 나타내는 
 }
 export const mates = (pr, o) => { const r = subject(pr, o); return pr.objects.filter((x) => x === o || subject(pr, x) === r); };
 export const subjectName = (pr, o) => { const r = subject(pr, o); return mates(pr, r).length > 1 ? stem(r.name) : o.name; };
-export function syncColors(pr) { const done = new Set(); for (const o of pr.objects) { if (done.has(o)) continue; const L = mates(pr, o); L.forEach((x) => done.add(x)); if (L.length > 1) { const c = (L.find((x) => x.colorLock) || subject(pr, o)).color; L.forEach((x) => { x.color = c; }); } } return pr; }
+// o.own: 짝에 맞추느라 바꾸기 전의 색. 잠깐 숨기거나 이름을 바꿔 묶였다가 다시 다른 대상이 되면 돌려준다
+export function syncColors(pr) {
+  const done = new Set(), alone = []; for (const o of pr.objects) { if (done.has(o)) continue; const L = mates(pr, o); L.forEach((x) => done.add(x)); if (L.length < 2) { if (o.own) alone.push(o); continue; } const c = (L.find((x) => x.colorLock) || subject(pr, o)).color; L.forEach((x) => { if (x.color !== c) { x.own ??= x.color; x.color = c; } }); }
+  for (const o of alone) { const used = (c) => pr.objects.some((x) => x !== o && x.color === c); if (!o.colorLock && used(o.color)) o.color = used(o.own) ? pickColor(pr, o) : o.own; delete o.own; } return pr;
+}
 // 지웠다가 다시 만든 것도 이름이 같으면 전에 쓰던 색을 물려받는다 → 색을 새로 정해야 하는 것만 돌려준다
 export function inheritColors(old, pr, fresh, same = new Map()) {
   const gone = old.objects.filter((q) => !pr.objects.some((x) => x.id === q.id)); if (old.colorMode !== pr.colorMode) return fresh;

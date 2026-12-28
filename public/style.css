@@ -5,7 +5,7 @@
 *{box-sizing:border-box}
 body{margin:0;height:100vh;overflow:hidden;background:var(--paper);color:var(--ink);font:12.5px/1.5 "Segoe UI","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;user-select:none;display:grid;grid-template:"top top top top top" 40px "tabs tabs tabs tabs tabs" 28px "dir sl view sr side" minmax(0,1fr) "dir sl sb sr side" 5px "dir sl bot sr side" var(--bh)/var(--lw) 5px minmax(0,1fr) 5px var(--rw)}
 h2,h3,h4,p{margin:0}h2,h3{font-size:13px;font-weight:600}h4{font-size:12.5px;font-weight:600}.nums,.num input{font-variant-numeric:tabular-nums}
-.grow{flex:1}[hidden]{display:none!important}.note{color:var(--ink2);font-size:12px;line-height:1.55;user-select:text}.ic{display:inline-flex;flex:none}.ic svg{display:block}
+.grow{flex:1}.note.warn{color:var(--red)}[hidden]{display:none!important}.note{color:var(--ink2);font-size:12px;line-height:1.55;user-select:text}.ic{display:inline-flex;flex:none}.ic svg{display:block}
 :focus-visible{outline:2px solid var(--acc);outline-offset:1px}::selection{background:var(--accb);color:#fff}
 *{scrollbar-width:thin;scrollbar-color:var(--ink3) transparent}
 /* 버튼 */
