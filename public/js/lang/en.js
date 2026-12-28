@@ -39,7 +39,7 @@ export default {
   "컬러는 선택한 모두에, 수치는 마지막에 고른 오브젝트에 적용됩니다. 위치 기즈모는 함께 움직입니다.": "Color applies to everything selected. Values apply to the last object you picked. The position gizmo moves all of them.",
   "좌표": "Coordinates",
   "인물": "Person",
-  "키": "Height",
+  "키": "Body height",
   "이동 방향을 자동으로 바라보기": "Face the direction of movement",
   "목소리": "Voice",
   "다른 색으로": "Other color",
@@ -824,4 +824,9 @@ export default {
   "뷰 오른쪽 위 버튼": "Buttons at the top right of a view",
   "누른 채 끌기 · 눌러서 켜 두기 (Esc로 끄기)": "Hold and drag · click to keep on (Esc turns off)",
   "선택 / 이동 / 크기 / 회전": "Select / Move / Scale / Rotate",
+  "도움말: 켜면 버튼에 마우스를 올렸을 때 자세한 설명이 나옵니다|?": "Help: when on, pointing at a button shows a detailed explanation|?",
+  "도움말을 불러오지 못했습니다.": "Could not load the help text.",
+  "도움말을 켰습니다. 버튼이나 설정에 마우스를 올려 보세요.": "Help is on. Point at any button or setting.",
+  "도움말을 껐습니다.": "Help is off.",
+  "자세한 도움말 켜기 · 끄기": "Turn detailed help on · off",
 };

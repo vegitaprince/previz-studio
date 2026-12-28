@@ -1,4 +1,5 @@
 // 공통 UI 부품: 요소 생성, 아이콘 버튼, 설명 풍선, 드래그 숫자칸, 메뉴, 대화상자, 창 크기 조절
+import { helpFor, helping } from './help.js';
 import { _t } from './i18n.js';
 import { icon } from './icons.js';
 import { app } from './state.js';
@@ -13,12 +14,15 @@ export const store = { get: (k, d) => { try { const v = localStorage.getItem('pr
 export function tip(e, text) { e.dataset.tip = text; if (!e.textContent.trim()) e.setAttribute('aria-label', text.split('|')[0]); return e; }
 const tipEl = h('div', { id: 'tip', role: 'tooltip', hidden: true }); document.body.append(tipEl); let tipT = 0, tipFor = null, tipLast = 0;
 export function hideTip() { clearTimeout(tipT); if (!tipEl.hidden) tipLast = performance.now(); tipEl.hidden = true; tipFor = null; }
-function showTip(e) {
-  const [a, b] = e.dataset.tip.split('|'), rich = e.tipBody?.(); tipEl.classList.toggle('rich', !!rich); tipEl.replaceChildren(...(rich || [a, ...(b ? [h('kbd', {}, b)] : [])])); tipEl.hidden = false; const r = e.getBoundingClientRect(), t = tipEl.getBoundingClientRect();
-  tipEl.style.left = clamp(r.left + r.width / 2 - t.width / 2, 6, innerWidth - t.width - 6) + 'px'; tipEl.style.top = (r.bottom + t.height + 10 > innerHeight ? r.top - t.height - 7 : r.bottom + 7) + 'px';
+const KEY = /^([A-Z?]|F\d+|Delete|(Ctrl|Shift|Alt)(\+\w+)+)$/; // 도움말에서는 단축키만 덧붙인다. 나머지 요령은 설명 글에 있다
+function showTip(e, y) {
+  const [a, b] = (e.dataset.tip || '').split('|'), H = helpFor(e), rich = e.tipBody?.(); tipEl.className = (rich || H ? 'rich' : '') + (H ? ' more' : ''); ($('#dlg').open ? $('#dlg') : document.body).append(tipEl);
+  tipEl.replaceChildren(...(H ? [...(rich || [h('b', {}, H.title, KEY.test(b) ? h('kbd', {}, b) : null)]), h('p', {}, H.body)] : rich || [a, ...(b ? [h('kbd', {}, b)] : [])])); tipEl.hidden = false; const r = e.getBoundingClientRect(), t = tipEl.getBoundingClientRect();
+  tipEl.style.left = clamp(r.left + r.width / 2 - t.width / 2, 6, innerWidth - t.width - 6) + 'px'; const tall = H && y != null && r.height > 200, lo = tall ? y + 11 : r.bottom, hi = tall ? y - 11 : r.top; tipEl.style.top = Math.max(6, lo + t.height + 10 > innerHeight ? hi - t.height - 7 : lo + 7) + 'px';
 }
-document.addEventListener('pointerover', (v) => { const e = v.target.closest?.('[data-tip]'); if (e === tipFor) return; hideTip(); if (!e || v.buttons) return; tipFor = e; tipT = setTimeout(() => e.isConnected && showTip(e), performance.now() - tipLast < 300 ? 40 : 380); });
-document.addEventListener('focusin', (v) => { if (v.target.matches?.(':focus-visible[data-tip]')) { tipFor = v.target; showTip(v.target); } }); document.addEventListener('focusout', hideTip); document.addEventListener('pointerdown', hideTip, true);
+const tipAt = (t) => helpFor(t)?.el || t.closest?.('[data-tip]');
+document.addEventListener('pointerover', (v) => { const e = tipAt(v.target); if (e === tipFor) return; hideTip(); if (!e || v.buttons) return; tipFor = e; tipT = setTimeout(() => e.isConnected && showTip(e, v.clientY), performance.now() - tipLast < 300 ? 40 : 380); });
+document.addEventListener('focusin', (v) => { const e = v.target.matches?.(':focus-visible') && tipAt(v.target); if (e && (e === v.target || helping())) { tipFor = e; showTip(e); } }); document.addEventListener('focusout', hideTip); document.addEventListener('pointerdown', hideTip, true);
 
 export const ib = (ic, t, fn, a = {}) => h('button', { type: 'button', className: 'ib' + (a.on ? ' on' : '') + (a.cls ? ' ' + a.cls : ''), tip: t, onclick: fn, ...(a.d || {}) }, icon(ic, a.size), a.label ? h('span', {}, a.label) : null);
 export const sel = (opts, v, fn, t) => { const s = h('select', t ? { tip: t } : {}, (Array.isArray(opts) ? opts : Object.entries(opts)).map(([k, n]) => h('option', { value: k }, n))); s.value = v ?? ''; s.onchange = () => { fn(s.value); s.blur(); }; return s; };
