@@ -33,17 +33,21 @@ jobs:
         if: always()
         run: |
           mkdir -p out; pkill -x "Google Chrome" || true; sleep 2
-          open -na "/Applications/Google Chrome.app" --args --app=https://example.com --user-data-dir=/tmp/dg --no-first-run --no-default-browser-check --use-mock-keychain; sleep 8
+          open -na "/Applications/Google Chrome.app" --args --app=https://example.com --user-data-dir=/tmp/dg --no-first-run --no-default-browser-check --use-mock-keychain --remote-debugging-port=9444; sleep 8
           cat > /tmp/w.js <<'E'
           ObjC.import('CoreGraphics'); const L = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0))); L.map(w => [w.kCGWindowOwnerName, w.kCGWindowLayer, w.kCGWindowName, JSON.stringify(w.kCGWindowBounds)].join(' | ')).join('\n')
           E
           cat > /tmp/j.js <<'E'
-          function run(a) { ObjC.import('AppKit'); const A = $.NSApplication.sharedApplication; A.setActivationPolicy(1); const p = $.NSSavePanel.savePanel; p.message = a[0]; p.nameFieldStringValue = a[1]; p.level = 8; A.activateIgnoringOtherApps(true); p.makeKeyAndOrderFront(null); return Number(p.runModal) === 1 ? ObjC.unwrap(p.URL.path) : ''; }
+          function run(a) { ObjC.import('AppKit'); const A = $.NSApplication.sharedApplication; A.setActivationPolicy(1); const p = $.NSSavePanel.savePanel; p.message = a[0]; p.nameFieldStringValue = a[1]; p.level = 8; A.activateIgnoringOtherApps(true); p.center; p.makeKeyAndOrderFront(null); return Number(p.runModal) === 1 ? ObjC.unwrap(p.URL.path) : ''; }
           E
           shot() { screencapture -x "out/$1.png"; echo "== $1"; osascript -l JavaScript /tmp/w.js | grep -v 'Dock\|Control\|Window Server' | head -12; }
-          osascript -e 'tell current application to activate' -e 'choose file name with prompt "A" default name "x"' & sleep 4; shot d1-a4; sleep 8; shot d1-a12; pkill -x osascript; sleep 1
-          osascript -e 'choose file name with prompt "B" default name "x"' & sleep 5; shot d2-noact; pkill -x osascript; sleep 1
-          osascript -l JavaScript /tmp/j.js "C" "x" & sleep 5; shot d3-jxa; pkill -x osascript || true
+          try() { D="/tmp/$1.app"; mkdir -p "$D/Contents/MacOS"; sed -e "s/com.vegitaprince.moo-previz/test.$1/" -e 's/<string>Moo-Previz<\/string>/<string>T<\/string>/g' "$HOME/Applications/Moo-Previz.app/Contents/Info.plist" > "$D/Contents/Info.plist"; printf '#!/bin/bash\n%s\n' "$2" > "$D/Contents/MacOS/T"; chmod +x "$D/Contents/MacOS/T"; open "$D"; sleep 6; shot "$1"; pkill -x osascript; sleep 1; }
+          try e1-exec 'exec osascript -e "choose file name with prompt \"A\" default name \"x\""'
+          try e2-nohup 'nohup osascript -e "choose file name with prompt \"B\" default name \"x\"" >/dev/null 2>/tmp/e2.log </dev/null &'
+          try e3-activate 'nohup osascript -e "tell current application to activate" -e "choose file name with prompt \"C\" default name \"x\"" >/dev/null 2>/tmp/e3.log </dev/null &'
+          try e4-jxa 'nohup osascript -l JavaScript /tmp/j.js D x >/dev/null 2>/tmp/e4.log </dev/null &'
+          cat /tmp/e?.log || true
+          node -e 'fetch("http://127.0.0.1:9444/json").then(r=>r.json()).then(L=>{const w=new WebSocket(L.find(x=>x.type==="page").webSocketDebuggerUrl);w.onopen=()=>w.send(JSON.stringify({id:1,method:"Runtime.evaluate",params:{expression:"String(!!document.createElement(\"canvas\").getContext(\"webgl2\"))"}}));w.onmessage=e=>{console.log("== webgl2 without flags: "+JSON.parse(e.data).result.result.value);process.exit()}})'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
