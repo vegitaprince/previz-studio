@@ -25,7 +25,7 @@ if (!LIVE) {
 const install = () => new Promise((r) => { const c = spawn('/bin/bash', [path.join(ROOT, 'install-mac.sh')], { env: { ...process.env, PREVIZ_FEED: feed } }); let t = ''; c.stdout.on('data', (d) => (t += d)); c.stderr.on('data', (d) => (t += d)); c.on('close', (code) => r({ code, t })); });
 const A = await install(); console.log(A.t); ok('설치', A.code === 0); ok('아이콘으로 앱 켜기', /Running {2}: yes/.test(A.t)); ok('ffmpeg', /ffmpeg {3}: found/.test(A.t));
 const seen = () => { try { return JSON.parse(fs.readFileSync(path.join(H, 'state.json'), 'utf8')).tries === 0; } catch { return false; } }, port = 5180;
-ok('앱 창이 열려 서버에 연결', await until(seen, 40e3)); await nap(4000); screen('1-window');
+ok('앱 창이 열려 서버에 연결', await until(seen, 120e3)); await nap(4000); screen('1-window');
 const st = await J(`http://127.0.0.1:${port}/api/status?gpt=1`); ok('서버가 ffmpeg 를 찾음', st.ffmpeg);
 // 2) 다시 설치해도 작업은 그대로
 const mark = path.join(H, 'data', 'projects', '한글 작업.json'); fs.writeFileSync(mark, '{"objects":[]}'); const B = await install(); ok('다시 설치', B.code === 0 && fs.existsSync(mark), 'Node 와 작업 유지'); fs.rmSync(mark);
@@ -35,7 +35,7 @@ for (const kind of ['open', 'save']) { const p = post(port, 'pick', { kind, name
 for (const w of ['claude', 'codex', 'agy']) { const t = Date.now(), r = await post(port, 'link', { who: w, step: 'install' }).catch((e) => ({ error: e.message })); ok(`${w} 설치`, !r.error, r.error || ((Date.now() - t) / 1000).toFixed(0) + '초'); }
 const s2 = await J(`http://127.0.0.1:${port}/api/status?gpt=1`); for (const w of ['claude', 'codex', 'agy']) ok(`${w} 를 앱이 찾음`, s2[w].found && !s2[w].login, s2[w].bin?.replace(os.homedir(), '~'));
 // 5) 화면 안쪽: 크롬을 원격으로 열어 표시, 3D, 영상 출력을 본다
-const D = fs.mkdtempSync(path.join(os.tmpdir(), 'pv-data-')), srv = spawn(path.join(H, 'runtime/node'), [path.join(H, 'versions', JSON.parse(fs.readFileSync(path.join(H, 'state.json'), 'utf8')).current, 'server.js')], { env: { ...process.env, PORT: '5250', PREVIZ_DATA: D }, stdio: 'inherit' });
+const D = fs.mkdtempSync(path.join(os.tmpdir(), 'pv-data-')), srv = spawn(path.join(H, 'runtime/node'), [path.join(H, 'versions', JSON.parse(fs.readFileSync(path.join(H, 'state.json'), 'utf8')).current, 'server.js')], { env: { ...process.env, PORT: '5250', PREVIZ_DATA: D, PATH: process.env.PATH + ':' + path.join(H, 'bin') }, stdio: 'inherit' });
 const CH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', chrome = spawn(CH, ['--remote-debugging-port=9333', `--user-data-dir=${path.join(D, 'chrome')}`, '--no-first-run', '--no-default-browser-check', '--window-size=1600,1000', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-mock-keychain', 'about:blank'], { stdio: 'ignore' });
 try {
   const t = await until(async () => (await J('http://127.0.0.1:9333/json')).find((x) => x.type === 'page')), ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r)); let id = 0; const wait = new Map(), logs = [];

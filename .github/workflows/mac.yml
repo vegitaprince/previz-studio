@@ -29,6 +29,21 @@ jobs:
       - run: sudo xattr -dr com.apple.quarantine "/Applications/Google Chrome.app"
       - run: node --no-warnings tools/test.mjs
       - run: node tools/mac-check.mjs out ${{ inputs.live && 'https://github.com/vegitaprince/previz-studio/releases/download/mac-beta/' || '' }}
+      - name: dialog diagnosis
+        if: always()
+        run: |
+          mkdir -p out; pkill -x "Google Chrome" || true; sleep 2
+          open -na "/Applications/Google Chrome.app" --args --app=https://example.com --user-data-dir=/tmp/dg --no-first-run --no-default-browser-check --use-mock-keychain; sleep 8
+          cat > /tmp/w.js <<'E'
+          ObjC.import('CoreGraphics'); const L = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0))); L.map(w => [w.kCGWindowOwnerName, w.kCGWindowLayer, w.kCGWindowName, JSON.stringify(w.kCGWindowBounds)].join(' | ')).join('\n')
+          E
+          cat > /tmp/j.js <<'E'
+          function run(a) { ObjC.import('AppKit'); const A = $.NSApplication.sharedApplication; A.setActivationPolicy(1); const p = $.NSSavePanel.savePanel; p.message = a[0]; p.nameFieldStringValue = a[1]; p.level = 8; A.activateIgnoringOtherApps(true); p.makeKeyAndOrderFront(null); return Number(p.runModal) === 1 ? ObjC.unwrap(p.URL.path) : ''; }
+          E
+          shot() { screencapture -x "out/$1.png"; echo "== $1"; osascript -l JavaScript /tmp/w.js | grep -v 'Dock\|Control\|Window Server' | head -12; }
+          osascript -e 'tell current application to activate' -e 'choose file name with prompt "A" default name "x"' & sleep 4; shot d1-a4; sleep 8; shot d1-a12; pkill -x osascript; sleep 1
+          osascript -e 'choose file name with prompt "B" default name "x"' & sleep 5; shot d2-noact; pkill -x osascript; sleep 1
+          osascript -l JavaScript /tmp/j.js "C" "x" & sleep 5; shot d3-jxa; pkill -x osascript || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
