@@ -11,6 +11,8 @@ import sea from 'node:sea';
 // 단독 실행 파일이면 화면 파일은 exe 안에, 작업 데이터는 data-path.txt 에 적힌 폴더 또는 exe 옆 data 폴더에 있다
 // 설치본(PREVIZ_HOME)은 앱 파일이 versions/<버전> 에, 작업 데이터가 data 에 있어 업데이트해도 작업은 건드리지 않는다
 const SEA = sea.isSea(), ROOT = SEA ? path.dirname(process.execPath) : path.dirname(fileURLToPath(import.meta.url)), HOME = SEA ? '' : process.env.PREVIZ_HOME || '', BASE = HOME || ROOT, APP = SEA || !!HOME; let PORT = +(process.env.PORT || 5180);
+// 맥에서 아이콘으로 켜면 PATH 가 비어 있다시피 하다. AI 도구와 ffmpeg 가 흔히 있는 자리를 더한다
+const MAC = process.platform === 'darwin'; if (MAC) process.env.PATH = [...new Set([...(process.env.PATH || '').split(':'), path.join(os.homedir(), '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', path.dirname(process.execPath)])].filter(Boolean).join(':');
 const linked = () => { try { const d = fs.readFileSync(path.join(BASE, 'data-path.txt'), 'utf8').replace(/^\ufeff/, '').trim(); return d && fs.statSync(d).isDirectory() ? d : null; } catch { return null; } };
 const readApp = (file, cb) => { if (!SEA) return fs.readFile(file, cb); const k = path.relative(ROOT, file).split(path.sep).join('/'); let b; try { b = Buffer.from(sea.getRawAsset(k)); } catch (e) { return cb(e); } cb(null, b); };
 const DATA = process.env.PREVIZ_DATA || (APP ? linked() || path.join(BASE, 'data') : ROOT), DIR = { projects: path.join(DATA, 'projects'), renders: path.join(DATA, 'renders'), models: path.join(DATA, 'models'), session: path.join(DATA, 'projects', '_session'), closed: path.join(DATA, 'projects', '_session', 'closed') }; Object.values(DIR).forEach((d) => fs.mkdirSync(d, { recursive: true }));
@@ -42,7 +44,7 @@ function findCodex() { // GPT: ChatGPT 계정으로 로그인하는 Codex. 데�
 }
 function findFfmpeg() { // 방금 winget 으로 설치했으면 켜져 있는 앱의 PATH 에는 아직 없어서 설치 폴더도 본다
   const W = path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WinGet'), ls = (d) => { try { return fs.readdirSync(d).map((x) => path.join(d, x)); } catch { return []; } };
-  return [path.join(BASE, 'bin', 'ffmpeg.exe'), onPath('ffmpeg.exe'), onPath('ffmpeg'), path.join(W, 'Links', 'ffmpeg.exe'), ...ls(path.join(W, 'Packages')).filter((d) => /FFmpeg/i.test(d)).flatMap(ls).map((d) => path.join(d, 'bin', 'ffmpeg.exe'))].find((f) => f && fs.existsSync(f));
+  return [path.join(BASE, 'bin', 'ffmpeg.exe'), path.join(BASE, 'bin', 'ffmpeg'), onPath('ffmpeg.exe'), onPath('ffmpeg'), path.join(W, 'Links', 'ffmpeg.exe'), ...ls(path.join(W, 'Packages')).filter((d) => /FFmpeg/i.test(d)).flatMap(ls).map((d) => path.join(d, 'bin', 'ffmpeg.exe'))].find((f) => f && fs.existsSync(f));
 }
 const BIN = { claude: findClaude(), codex: findCodex(), agy: findAgy(), ffmpeg: findFfmpeg() };
 const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC_BASE_URL|CODEX_(?!HOME$)|OPENAI_(API_KEY|BASE_URL)$)/i.test(k)));
@@ -57,10 +59,12 @@ async function codexInfo() {
 }
 // ── AI 도구 설치와 로그인: 사용자가 앱에서 버튼을 눌렀을 때만 한다. 비밀번호는 앱을 거치지 않고 브라우저의 각 회사 페이지에서만 입력한다 ──
 let linking = null; // 한 번에 하나만
-function hold(bin, args, res, ms) { linking?.kill(); return new Promise((ok, no) => { const c = (linking = spawn(bin, args, { env: cleanEnv(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })); let t = ''; const add = (d) => (t = (t + d).slice(-3000)), stop = setTimeout(() => c.kill(), ms), end = () => { clearTimeout(stop); if (linking === c) linking = null; }; c.stdout.on('data', add); c.stderr.on('data', add); c.on('error', (e) => { end(); no(e); }); res.on('close', () => { if (!res.writableEnded) c.kill(); }); c.on('close', (n) => { end(); ok({ code: n, out: t }); }); }); }
+function hold(bin, args, res, ms) { linking?.kill(); return new Promise((ok, no) => { const c = (linking = spawn(bin, args, { env: cleanEnv(), windowsHide: true, detached: MAC, stdio: ['ignore', 'pipe', 'pipe'] })); if (MAC) c.kill = () => { try { return process.kill(-c.pid); } catch { return false; } }; let t = ''; const add = (d) => (t = (t + d).slice(-3000)), stop = setTimeout(() => c.kill(), ms), end = () => { clearTimeout(stop); if (linking === c) linking = null; }; c.stdout.on('data', add); c.stderr.on('data', add); c.on('error', (e) => { end(); no(e); }); res.on('close', () => { if (!res.writableEnded) c.kill(); }); c.on('close', (n) => { end(); ok({ code: n, out: t }); }); }); }
+const MACGET = { claude: ['https://claude.ai/install.sh', 'bash'], codex: ['https://chatgpt.com/codex/install.sh', 'sh'], agy: ['https://antigravity.google/cli/install.sh', 'bash'] }; // 맥: 각 회사의 공식 설치 스크립트
 async function installAI(who, res) {
   const T = TOOLS[who]; if ((BIN[who] = T.find())) return {}; let r;
-  try { r = await hold(process.env.WINGET_BIN || 'winget.exe', ['install', '--id', T.pkg, '-e', '--source', 'winget', '--silent', '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity'], res, 15 * 60e3); } catch { throw new Error('윈도우 설치 도구(winget)를 찾지 못했습니다. Microsoft Store에서 앱 설치 관리자를 설치하세요.'); }
+  if (MAC) { const [u, sh] = MACGET[who]; r = await hold('/bin/bash', ['-c', `set -o pipefail; export CODEX_NON_INTERACTIVE=1; curl -fsSL ${u} | ${sh}`], res, 15 * 60e3); }
+  else try { r = await hold(process.env.WINGET_BIN || 'winget.exe', ['install', '--id', T.pkg, '-e', '--source', 'winget', '--silent', '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity'], res, 15 * 60e3); } catch { throw new Error('윈도우 설치 도구(winget)를 찾지 못했습니다. Microsoft Store에서 앱 설치 관리자를 설치하세요.'); }
   if (!(BIN[who] = T.find())) throw new Error('설치하지 못했습니다. ' + (r.out.split(/[\r\n]+/).map((l) => l.trim()).filter((l) => /\p{L}{2}/u.test(l)).pop() || '').slice(0, 200)); return {};
 }
 async function loginAI(who, res) {
@@ -131,7 +135,7 @@ async function addVoice(full, { dir, L }, dur) { // 영상은 다시 압축하�
 // ── ffmpeg 렌더 ──
 const jobs = new Map(); let seq = 0;
 async function startRender({ name, dir, w, h, fps, crf, voice, dur }) {
-  if (!(BIN.ffmpeg ||= findFfmpeg())) throw new Error('ffmpeg를 찾지 못했습니다. 터미널에서 winget install Gyan.FFmpeg 를 실행한 뒤 다시 출력하세요.');
+  if (!(BIN.ffmpeg ||= findFfmpeg())) throw new Error(MAC ? 'ffmpeg를 찾지 못했습니다. 설치 명령을 다시 실행한 뒤 출력하세요.' : 'ffmpeg를 찾지 못했습니다. 터미널에서 winget install Gyan.FFmpeg 를 실행한 뒤 다시 출력하세요.');
   [w, h, fps, crf] = [w, h, fps, crf].map(Number); if (!(w > 0 && w <= 8192 && h > 0 && h <= 8192 && w % 2 === 0 && h % 2 === 0 && fps > 0 && fps <= 240)) throw new Error('해상도나 fps 값이 올바르지 않습니다.');
   const to = outDir(dir), say = voice ? await sayAll(voice) : null; // 음성에 문제가 있으면 그림을 그리기 전에 알린다
   const file = free(to, name, '.mp4'), full = path.join(to, file), p = spawn(BIN.ffmpeg, ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-r', String(fps), '-i', '-', '-vf', 'vflip,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf >= 0 && crf <= 51 ? crf : 14), '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', full], { windowsHide: true });
@@ -165,21 +169,41 @@ $d = if ($env:PV_KIND -eq 'save') { New-Object Windows.Forms.SaveFileDialog } el
 $d.Title = $env:PV_TITLE; $d.Filter = $env:PV_FILTER; $d.DefaultExt = $env:PV_EXT; if ($env:PV_EXT -eq 'mp4') { $d.OverwritePrompt = $false }; $d.InitialDirectory = $env:PV_DIR; $d.FileName = $env:PV_NAME; $d.RestoreDirectory = $true
 $o = New-Object Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false; Opacity = 0; StartPosition = 'CenterScreen'; Width = 1; Height = 1 }; $o.Show(); $o.Activate()
 if ($d.ShowDialog($o) -eq 'OK') { [Console]::Write($d.FileName) }; $o.Close()`;
+// 맥의 파일 창. 취소하면 빈 글을 돌려준다
+const MACPICK = `on run a
+set {k, t, n, d} to a
+tell current application to activate
+try
+if k is "open" then
+set f to choose file with prompt t of type {"json", "public.json"} default location (POSIX file d)
+else
+set f to choose file name with prompt t default name n default location (POSIX file d)
+end if
+return POSIX path of f
+on error number -128
+return ""
+end try
+end run`;
+async function macPick(kind, title, name, dir, ext) {
+  let p = (await new Promise((ok, no) => execFile('/usr/bin/osascript', ['-e', MACPICK, kind, title, name, dir], { encoding: 'utf8' }, (e, o, er) => (e ? no(new Error('파일 창을 열지 못했습니다. ' + String(er).slice(0, 200))) : ok(o.replace(/\n$/, '')))))).normalize('NFC');
+  if (p && kind !== 'open' && !p.toLowerCase().endsWith(ext)) p = ext === '.mp4' ? p + ext : path.join(path.dirname(p), free(path.dirname(p), path.basename(p), ext)); return p; // 맥 창은 확장자를 붙여 주지 않는다. 붙인 이름이 이미 있으면 덮어쓰지 않는다
+}
 const DLG = { ko: ['MP4 영상', '프리비즈 프로젝트', '영상 저장 위치와 파일 이름', '프로젝트 저장 위치 선택', '프로젝트 열기', '새 프로젝트'], en: ['MP4 video', 'Previz project', 'Video save location and file name', 'Choose where to save the project', 'Open project', 'New project'], ja: ['MP4動画', 'プリビズプロジェクト', '動画の保存先とファイル名', 'プロジェクトの保存先を選択', 'プロジェクトを開く', '新しいプロジェクト'] };
 let picking = false;
 async function pick({ kind, name, dir, lang }) {
   const W = Object.hasOwn(DLG, lang) ? DLG[lang] : DLG.ko, video = kind === 'video', put = (out) => { if (video) { const d = path.dirname(out); outs = [d, ...outs.filter((x) => x !== d)].slice(0, 30); writeAtomic(OUTS, JSON.stringify(outs)); return { dir: d, name: path.basename(out).replace(/\.mp4$/i, '') }; } allowed.add(out); return { path: out }; };
   if (video && process.env.PREVIZ_FAKE_OUT) return put(process.env.PREVIZ_FAKE_OUT); if (process.env.PREVIZ_FAKE_PICK) { const p = process.env.PREVIZ_FAKE_PICK; allowed.add(p); return { path: p }; } // 자동 시험용
-  if (process.platform !== 'win32') throw new Error('파일 창은 윈도우에서만 지원합니다.'); if (picking) throw new Error('파일 창이 이미 열려 있습니다.'); picking = true;
+  if (process.platform !== 'win32' && !MAC) throw new Error('파일 창은 윈도우에서만 지원합니다.'); if (picking) throw new Error('파일 창이 이미 열려 있습니다.'); picking = true;
   try {
-    const out = await new Promise((ok, no) => execFile('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(PICK, 'utf16le').toString('base64')], { env: { ...process.env, PV_KIND: kind === 'open' ? 'open' : 'save', PV_EXT: video ? 'mp4' : 'json', PV_FILTER: video ? `${W[0]} (*.mp4)|*.mp4` : `${W[1]} (*.json)|*.json`, PV_TITLE: video ? W[2] : kind === 'save' ? W[3] : W[4], PV_NAME: kind === 'open' ? '' : safe(name || W[5]) + (video ? '.mp4' : '.json'), PV_DIR: dir && fs.existsSync(dir) ? dir : video ? DIR.renders : DIR.projects }, windowsHide: true, encoding: 'utf8' }, (e, o, er) => (e ? no(new Error('파일 창을 열지 못했습니다. ' + String(er).slice(0, 200))) : ok(o.trim()))));
+    const at = dir && fs.existsSync(dir) ? dir : video ? DIR.renders : DIR.projects; if (MAC) { const p = await macPick(kind === 'open' ? 'open' : 'save', video ? W[2] : kind === 'save' ? W[3] : W[4], safe(name || W[5]) + (video ? '.mp4' : '.json'), at, video ? '.mp4' : '.json'); return p ? put(p) : { path: null }; }
+    const out = await new Promise((ok, no) => execFile('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(PICK, 'utf16le').toString('base64')], { env: { ...process.env, PV_KIND: kind === 'open' ? 'open' : 'save', PV_EXT: video ? 'mp4' : 'json', PV_FILTER: video ? `${W[0]} (*.mp4)|*.mp4` : `${W[1]} (*.json)|*.json`, PV_TITLE: video ? W[2] : kind === 'save' ? W[3] : W[4], PV_NAME: kind === 'open' ? '' : safe(name || W[5]) + (video ? '.mp4' : '.json'), PV_DIR: at }, windowsHide: true, encoding: 'utf8' }, (e, o, er) => (e ? no(new Error('파일 창을 열지 못했습니다. ' + String(er).slice(0, 200))) : ok(o.trim()))));
     return out ? put(out) : { path: null };
   } finally { picking = false; }
 }
 const mine = (p) => { if (!allowed.has(p)) throw new Error('파일 창에서 고른 위치가 아닙니다. 다시 선택하세요.'); return p; };
 
 // ── 자동 업데이트: 새 버전을 versions 폴더에 받아 두면 다음 실행 때 launch.mjs 가 바꿔 켠다 ──
-const VERSION = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version; } catch { return ''; } })(), FEED = process.env.PREVIZ_UPDATE_URL || 'https://github.com/vegitaprince/previz-studio/releases/latest/download/';
+const VERSION = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version; } catch { return ''; } })(), FEED = process.env.PREVIZ_UPDATE_URL || `https://github.com/vegitaprince/previz-studio/releases/${MAC ? 'download/mac-beta' : 'latest/download'}/`;
 const STATE = path.join(BASE, 'state.json'), VERS = path.join(BASE, 'versions'), okVer = (v) => /^\d+\.\d+\.\d+$/.test(v || ''), newer = (a, b) => { const [x, y] = [a, b].map((v) => v.split('.').map(Number)); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
 const setState = (fn) => { const s = readJ(STATE, {}); fn(s); writeAtomic(STATE, JSON.stringify(s)); }; let upd = { state: 'none' }, checking = false;
 const tell = () => { for (const r of sse) r.write(`event: update\ndata: ${JSON.stringify(upd)}\n\n`); };
@@ -193,7 +217,7 @@ async function checkUpdate() {
       if (!/^[\w.-]+\.zip$/.test(j.file) || !/^[0-9a-f]{64}$/.test(j.sha256) || !(j.size > 0 && j.size < 100e6)) return;
       const z = await fetch(FEED + j.file, { signal: AbortSignal.timeout(10 * 60e3) }); if (!z.ok) return; const b = Buffer.from(await z.arrayBuffer()); if (b.length !== j.size || crypto.createHash('sha256').update(b).digest('hex') !== j.sha256) throw new Error('받은 업데이트 파일이 손상되었습니다.');
       fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(path.join(tmp, 'x'), { recursive: true }); fs.writeFileSync(path.join(tmp, 'a.zip'), b);
-      const t = await run(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', path.join(tmp, 'a.zip'), '-C', path.join(tmp, 'x')], 120e3); if (!t.ok || !ok(path.join(tmp, 'x'))) throw new Error('업데이트 압축을 풀지 못했습니다. ' + t.out.slice(0, 200));
+      const t = await run(MAC ? '/usr/bin/tar' : path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', path.join(tmp, 'a.zip'), '-C', path.join(tmp, 'x')], 120e3); if (!t.ok || !ok(path.join(tmp, 'x'))) throw new Error('업데이트 압축을 풀지 못했습니다. ' + t.out.slice(0, 200));
       fs.rmSync(dir, { recursive: true, force: true }); fs.renameSync(path.join(tmp, 'x'), dir);
     }
     setState((q) => (q.next = j.version)); upd = { state: 'ready', version: j.version, notes: String(j.notes || '').slice(0, 1500) }; tell();
@@ -247,7 +271,7 @@ const api = {
   'POST still': async (q, req) => { const d = outDir(q.get('dir')), b = await body(req), f = free(d, q.get('name'), '.png'); fs.writeFileSync(path.join(d, f), b); return { file: f }; },
   'GET outdir': () => ({ dir: DIR.renders }),
   'POST say': (q, req) => sayOut(req),
-  'POST openfolder': async (q, req) => { const b = await body(req), d = outDir(b.length ? JSON.parse(b).dir : ''); if (process.platform === 'win32' && !process.env.PREVIZ_FAKE_OUT) spawn('explorer.exe', [d], { detached: true }); return { dir: d }; },
+  'POST openfolder': async (q, req) => { const b = await body(req), d = outDir(b.length ? JSON.parse(b).dir : ''); if ((MAC || process.platform === 'win32') && !process.env.PREVIZ_FAKE_OUT) spawn(MAC ? '/usr/bin/open' : 'explorer.exe', [d], { detached: true }); return { dir: d }; },
 };
 const server = http.createServer(async (req, res) => {
   const send = (c, d, t = 'application/json') => { if (res.headersSent || res.destroyed) return; res.writeHead(c, { 'Content-Type': t, 'Cache-Control': 'no-store' }); res.end(d); };
@@ -267,10 +291,15 @@ const server = http.createServer(async (req, res) => {
 let seen = false, idle = 0; const quit = () => { if (jobs.size) idle = setTimeout(quit, 5000); else if (!sse.size) process.exit(0); };
 const hello = (port) => new Promise((ok) => { const r = http.get({ host: '127.0.0.1', port, path: '/api/hello', headers: { host: `127.0.0.1:${port}` }, timeout: 1500 }, (s) => { let t = ''; s.on('data', (d) => (t += d)).on('end', () => { try { ok(JSON.parse(t)); } catch { ok(null); } }); }); r.on('error', () => ok(null)); r.on('timeout', () => { r.destroy(); ok(null); }); });
 const listen = (port) => new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', () => { server.off('error', no); ok(); }); });
+function macWindow(url, args) { // 크롬이나 엣지가 있으면 주소창 없는 전용 창, 없으면 기본 브라우저
+  const app = ['/Applications', path.join(os.homedir(), 'Applications')].flatMap((d) => ['Google Chrome', 'Microsoft Edge'].map((n) => path.join(d, n + '.app'))).sort((a, b) => a.includes('Edge') - b.includes('Edge')).find((f) => fs.existsSync(f));
+  spawn('/usr/bin/open', app ? ['-na', app, '--args', ...args] : [url], { detached: true, stdio: 'ignore' }).unref();
+}
 function openWindow() { // 주소창 없는 전용 창. 크롬이 있으면 크롬, 없으면 윈도우에 들어 있는 엣지
   const E = process.env, B = [E.ProgramFiles, E['ProgramFiles(x86)'], E.LOCALAPPDATA].filter(Boolean), bin = process.env.PREVIZ_BROWSER || [...B.map((d) => path.join(d, 'Google/Chrome/Application/chrome.exe')), ...B.map((d) => path.join(d, 'Microsoft/Edge/Application/msedge.exe'))].find((f) => fs.existsSync(f)), url = `http://localhost:${PORT}/`;
+  const args = [`--app=${url}`, `--user-data-dir=${path.join(BASE, 'window')}`, '--no-first-run', '--no-default-browser-check', '--window-size=1680,980', ...(E.PREVIZ_BROWSER_ARGS ? JSON.parse(E.PREVIZ_BROWSER_ARGS) : [])]; if (MAC && !process.env.PREVIZ_BROWSER) return macWindow(url, args);
   if (!bin) return spawn('explorer.exe', [url], { detached: true, stdio: 'ignore' }).unref();
-  spawn(bin, [`--app=${url}`, `--user-data-dir=${path.join(BASE, 'window')}`, '--no-first-run', '--no-default-browser-check', '--window-size=1680,980', ...(E.PREVIZ_BROWSER_ARGS ? JSON.parse(E.PREVIZ_BROWSER_ARGS) : [])], { detached: true, stdio: 'ignore' }).unref();
+  spawn(bin, args, { detached: true, stdio: 'ignore' }).unref();
 }
 async function main() {
   if (!APP) { await listen(PORT); console.log(`Moo-Previz: http://localhost:${PORT}`); return; }

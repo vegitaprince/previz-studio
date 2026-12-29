@@ -788,6 +788,7 @@ export default {
   "앱이 다시 켜지지 않았습니다. 창을 닫고 바탕화면 아이콘으로 다시 켜세요.": "The app did not restart. Close this window and open it again from the desktop icon.",
   "버전 {}": "Version {}",
   "적용할 업데이트가 없습니다.": "There is no update to apply.",
+  "ffmpeg를 찾지 못했습니다. 설치 명령을 다시 실행한 뒤 출력하세요.": "ffmpeg was not found. Run the install command again, then export.",
   "ffmpeg를 찾지 못했습니다. 터미널에서 winget install Gyan.FFmpeg 를 실행한 뒤 다시 출력하세요.": "ffmpeg was not found. Run winget install Gyan.FFmpeg in a terminal, then export again.",
   "명령을 복사했습니다.": "Command copied.",
   "복사하지 못했습니다. 명령을 직접 선택해 복사하세요.": "Could not copy. Select the command and copy it yourself.",

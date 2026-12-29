@@ -1,5 +1,5 @@
 // 뷰포트: 화면 분할, 시네마4D 내비게이션, 기즈모, 선택
-import { _t } from './i18n.js';
+import { _t, key as osKey } from './i18n.js';
 import * as THREE from 'three';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { app, on, emit, activeClip, activeCam, selected, selection, select, setVec, commit, touch, setSceneT, setEditT, panelCam, wholeMove, offsetAll, scaleAll } from './state.js';
@@ -42,7 +42,7 @@ function navBar(p) {
     const [ic, name, what, btn, how, key] = NAV[kind]; let g = null, moved = false;
     const stuck = () => isShot(p.view) && (locked(p) || !camOf(p)), b = p.navB[kind] = ib(ic, name, () => { if (moved) { moved = false; return; } if (stuck()) toast(lockMsg()); else setNav(navTool === kind ? null : kind); }, { size: 17 });
     b.setAttribute('aria-label', name); b.setAttribute('aria-pressed', 'false');
-    b.tipBody = () => [h('b', {}, name), h('p', {}, what), h('div', { className: 'how' }, h('kbd', {}, 'Alt'), '+', mouse(btn), h('span', {}, how)), kind === 'dolly' ? h('p', {}, _t('마우스 휠로도 됩니다')) : null, h('p', {}, h('kbd', {}, key), ' ', _t('키를 누르고 드래그해도 됩니다')), h('p', {}, _t('이 버튼을 누른 채 끌거나, 한 번 눌러 켠 뒤 화면을 드래그해도 됩니다')), locked(p) ? h('p', { className: 'warn' }, lockMsg()) : isShot(p.view) ? h('p', {}, _t('움직인 뒤 ‘카메라에 적용’을 눌러야 카메라가 바뀝니다')) : null].filter(Boolean);
+    b.tipBody = () => [h('b', {}, name), h('p', {}, what), h('div', { className: 'how' }, h('kbd', {}, osKey('Alt')), '+', mouse(btn), h('span', {}, how)), kind === 'dolly' ? h('p', {}, _t('마우스 휠로도 됩니다')) : null, h('p', {}, h('kbd', {}, key), ' ', _t('키를 누르고 드래그해도 됩니다')), h('p', {}, _t('이 버튼을 누른 채 끌거나, 한 번 눌러 켠 뒤 화면을 드래그해도 됩니다')), locked(p) ? h('p', { className: 'warn' }, lockMsg()) : isShot(p.view) ? h('p', {}, _t('움직인 뒤 ‘카메라에 적용’을 눌러야 카메라가 바뀝니다')) : null].filter(Boolean);
     b.onpointerdown = (e) => { moved = false; if (e.button || stuck()) return; hoverPane = p; g = { x: e.clientX, y: e.clientY, piv: null }; b.setPointerCapture(e.pointerId); };
     b.onpointermove = (e) => {
       if (!g) return; const dx = e.clientX - g.x, dy = e.clientY - g.y; if (!moved) { if (Math.hypot(dx, dy) < 4) return; moved = true; saveView(p); const r = p.el.getBoundingClientRect(), f = isShot(p.view) ? fit(p) : { x: 0, y: 0, w: r.width, h: r.height }; g.piv = pivotFor(p, { clientX: r.left + f.x + f.w / 2, clientY: r.top + f.y + f.h / 2 }, kind); } // 버튼은 구석에 있으므로 화면 가운데를 중심점으로 쓴다
@@ -250,7 +250,7 @@ function bindNav(p) {
   el.addEventListener('contextmenu', (e) => e.preventDefault());
   el.addEventListener('pointerenter', () => { hoverPane = p; });
   el.addEventListener('pointerdown', (e) => {
-    document.activeElement?.blur?.(); hoverPane = p; ctrlAtDown = e.ctrlKey;
+    document.activeElement?.blur?.(); hoverPane = p; ctrlAtDown = e.ctrlKey || e.metaKey;
     let kind = null;
     if (e.altKey) kind = ['orbit', 'pan', 'dolly'][e.button]; else if (nav.key && e.button === 0) kind = { 1: 'pan', 2: 'dolly', 3: 'orbit' }[nav.key]; else if (navTool && e.button === 0) kind = navTool; else if (e.button === 1) kind = 'pan';
     if (!kind && !(e.button === 0)) return;
@@ -286,7 +286,7 @@ function pickObj(p, e) {
     for (const k of S.pathKeys) { const q = k.p.clone().project(c), x = (q.x + 1) / 2 * b.width, y = (1 - q.y) / 2 * b.height; if (q.z < 1 && Math.hypot(x - e.clientX + b.left, y - e.clientY + b.top) < 9) { setSceneT(k.t); return; } }
   }
   const list = [...S.objRoot.children.filter((o) => o.visible), ...S.camRoot.children.map((g) => g.children[0])];
-  const hit = r.intersectObjects(list, true)[0]; let o = hit?.object; while (o && !o.userData.id) o = o.parent; const id = o?.userData.id || null; if (id && (e.ctrlKey || e.shiftKey)) select(id, 'toggle', { pin: true }); else select(id, 'set', { pin: true });
+  const hit = r.intersectObjects(list, true)[0]; let o = hit?.object; while (o && !o.userData.id) o = o.parent; const id = o?.userData.id || null; if (id && (e.ctrlKey || e.metaKey || e.shiftKey)) select(id, 'toggle', { pin: true }); else select(id, 'set', { pin: true });
 }
 export function frameView(p, id) { // H: 전체 보기, S/O: 선택 보기
   if (isShot(p.view)) p = panes.find((q) => q.on && !isShot(q.view)); if (!p) return;

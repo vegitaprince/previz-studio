@@ -1,5 +1,5 @@
 // 카메라(출력) 뷰의 위·아래 도구줄. 위: 화질 손상 필터, 아래: 화면 비율과 출력
-import { _t, te, LANG } from './i18n.js';
+import { _t, te, LANG, MAC } from './i18n.js';
 import { app, on, emit, commit, touch, selClips } from './state.js';
 import { RATIOS, QUALITY, REF, setRatio, clamp } from './model.js';
 import { h, ib, sel, num, store, toast, choice, $ } from './ui.js';
@@ -11,7 +11,7 @@ const PRE = { ref: [_t('프리비즈 참조용 (모자이크 1 + 블러 3)'), RE
 const presetOf = (f) => Object.keys(PRE).find((n) => n !== 'clear' && Object.keys(FN).every((k) => (PRE[n][1][k] || 0) === f[k])), usePre = (f, n) => { for (const k in FN) f[k] = PRE[n][1][k] || 0; }; // 지금 값과 같은 프리셋
 function turnOn(f) { if (Object.keys(FN).every((k) => k === 'gap' || !f[k])) usePre(f, 'ref'); f.on = true; commit(true); } // 강도가 모두 0이면 참조용으로 켠다
 export const top = h('div', { className: 'cbar ctop' }), bottom = h('div', { className: 'cbar cbot' });
-let open = store.get('filterOpen', false), job = null; const out = store.get('out', { range: 'all', crf: 14, stills: false, voice: false }); out.stills = false; // 스틸은 거의 안 쓰므로 켜 둔 것을 기억하지 않는다
+let open = store.get('filterOpen', false), job = null; const out = store.get('out', { range: 'all', crf: 14, stills: false, voice: false }); out.stills = false; if (MAC) out.voice = false; /* 맥 베타는 음성 출력을 아직 못 한다 */ // 스틸은 거의 안 쓰므로 켜 둔 것을 기억하지 않는다
 
 const saveOut = () => store.set('out', out);
 let base = ''; fetch('/api/outdir').then((r) => r.json()).then((j) => { base = j.dir; buildBottom(); }).catch(() => {}); // 기본 출력 폴더
@@ -46,7 +46,7 @@ export function buildBottom() {
     h('span', { className: 'outs' }, sel([['all', _t('전체 영상')], ['cut', _t('현재 컷')], ['sel', _t('선택한 컷')], ['each', _t('컷마다 파일')]], out.range, (v) => { out.range = v; saveOut(); buildBottom(); }, _t('출력 범위')),
     sel([[8, _t('품질 최고')], [14, _t('품질 높음')], [20, _t('품질 보통')], [28, _t('용량 작게')]], out.crf, (v) => { out.crf = +v; saveOut(); }, _t('영상 압축 품질')),
     ib('stills', _t('컷마다 시작·끝 프레임 PNG도 저장'), () => { out.stills = !out.stills; saveOut(); buildBottom(); }, { on: out.stills, label: _t('스틸'), cls: 'opt' }),
-    ib(out.voice ? 'sound' : 'mute', out.voice ? _t('대사 음성을 넣어 출력합니다. 누르면 소리 없이 출력') : _t('소리 없이 출력합니다. 누르면 대사 음성을 넣어 출력'), () => { out.voice = !out.voice; saveOut(); buildBottom(); }, { on: out.voice, label: _t('음성 포함') }),
+    MAC ? '' : ib(out.voice ? 'sound' : 'mute', out.voice ? _t('대사 음성을 넣어 출력합니다. 누르면 소리 없이 출력') : _t('소리 없이 출력합니다. 누르면 대사 음성을 넣어 출력'), () => { out.voice = !out.voice; saveOut(); buildBottom(); }, { on: out.voice, label: _t('음성 포함') }),
     ib('render', _t('mp4로 출력'), run, { cls: 'pri', label: _t('출력') }))), destLine());
 }
 export async function run() {

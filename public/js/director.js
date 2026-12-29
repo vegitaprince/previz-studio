@@ -1,5 +1,5 @@
 // AI 연출 창 (항상 보임): 요청, 완료 알림, 히스토리, 프롬프트 출력
-import { _t, te, LANG } from './i18n.js';
+import { _t, te, LANG, MAC } from './i18n.js';
 import { app, on, emit, selection, replaceProject, undo, showDoc } from './state.js';
 import { markBase } from './hand.js';
 import { h, ib, sel, store, tip, dialog, closeDialog, toast, ask, splitter, $ } from './ui.js';
@@ -58,9 +58,9 @@ function buildWho() {
   const G = stat ? guide() : null; conn.hidden = !G; if (G) conn.replaceChildren(...G);
 }
 // AI 연결: 도구가 없으면 설치하고, 이어서 브라우저 로그인 창을 연다. 로그인을 마치면 요청이 끝나고 바로 쓸 수 있다
-const TOOL = { claude: { name: 'Claude', tool: 'Claude Code', maker: 'Anthropic', pkg: 'Anthropic.ClaudeCode', args: 'auth login' }, agy: { name: 'Google', tool: 'Antigravity CLI', maker: 'Google', pkg: 'Google.AntigravityCLI', args: 'login' }, codex: { name: 'ChatGPT', tool: 'Codex CLI', maker: 'OpenAI', pkg: 'OpenAI.Codex', args: 'login' } };
+const TOOL = { claude: { name: 'Claude', tool: 'Claude Code', maker: 'Anthropic', pkg: 'Anthropic.ClaudeCode', sh: 'https://claude.ai/install.sh | bash', args: 'auth login' }, agy: { name: 'Google', tool: 'Antigravity CLI', maker: 'Google', pkg: 'Google.AntigravityCLI', sh: 'https://antigravity.google/cli/install.sh | bash', args: 'login' }, codex: { name: 'ChatGPT', tool: 'Codex CLI', maker: 'OpenAI', pkg: 'OpenAI.Codex', sh: 'https://chatgpt.com/codex/install.sh | sh', args: 'login' } };
 let login = null, linkErr = null; const target = () => ({ gpt: 'codex', gemini: 'agy' })[form.who] || 'claude';
-const cmdOf = (k) => (stat?.[k]?.bin ? `& "${stat[k].bin}" ${TOOL[k].args}` : `winget install --id ${TOOL[k].pkg} -e`);
+const cmdOf = (k) => (stat?.[k]?.bin ? `${MAC ? '' : '& '}"${stat[k].bin}" ${TOOL[k].args}` : MAC ? `curl -fsSL ${TOOL[k].sh}` : `winget install --id ${TOOL[k].pkg} -e`);
 const cmdBox = (k) => h('span', { className: 'cmd' }, h('code', {}, cmdOf(k)), h('button', { type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(cmdOf(k)); toast(_t('명령을 복사했습니다.')); } catch { toast(_t('복사하지 못했습니다. 명령을 직접 선택해 복사하세요.')); } } }, _t('명령 복사')));
 const recheck = () => h('button', { type: 'button', onclick: async (e) => { e.currentTarget.disabled = true; linkErr = null; await connect(); } }, _t('다시 확인')), btns = (...k) => h('div', { className: 'btns' }, ...k);
 function guide() { // 연결이 되어 있으면 null
