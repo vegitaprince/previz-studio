@@ -21,7 +21,8 @@ if (!LIVE) {
   try { fs.writeFileSync(pj, was.replace(/"version": "[^"]+"/, '"version": "99.0.0"')); execFileSync(process.execPath, [path.join(ROOT, 'tools/release.mjs'), 'build-mac'], { env: { ...process.env, PREVIZ_REL_OUT: next }, stdio: 'inherit' }); } finally { fs.writeFileSync(pj, was); }
   http.createServer((q, s) => { const f = path.join(ROOT, 'dist', path.normalize(q.url)); fs.readFile(f, (e, d) => (e ? s.writeHead(404).end() : s.writeHead(200).end(d))); }).listen(5290, '127.0.0.1'); feed = 'http://127.0.0.1:5290/release/';
 }
-// 1) 설치와 첫 실행
+// 1) 설치와 첫 실행. 시험용 인텔 맥에는 그래픽 장치가 없어 크롬이 3D 를 끈다. 거기서만 소프트웨어 그래픽을 허용한다
+if (os.arch() === 'x64') execFileSync('/bin/launchctl', ['setenv', 'PREVIZ_BROWSER_ARGS', '["--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]']);
 const install = () => new Promise((r) => { const c = spawn('/bin/bash', [path.join(ROOT, 'install-mac.sh')], { env: { ...process.env, PREVIZ_FEED: feed } }); let t = ''; c.stdout.on('data', (d) => (t += d)); c.stderr.on('data', (d) => (t += d)); c.on('close', (code) => r({ code, t })); });
 const A = await install(); console.log(A.t); ok('설치', A.code === 0); ok('아이콘으로 앱 켜기', /Running {2}: yes/.test(A.t)); ok('ffmpeg', /ffmpeg {3}: found/.test(A.t));
 const seen = () => { try { return JSON.parse(fs.readFileSync(path.join(H, 'state.json'), 'utf8')).tries === 0; } catch { return false; } }, port = 5180;
