@@ -25,12 +25,12 @@ if (!LIVE) {
 const install = () => new Promise((r) => { const c = spawn('/bin/bash', [path.join(ROOT, 'install-mac.sh')], { env: { ...process.env, PREVIZ_FEED: feed } }); let t = ''; c.stdout.on('data', (d) => (t += d)); c.stderr.on('data', (d) => (t += d)); c.on('close', (code) => r({ code, t })); });
 const A = await install(); console.log(A.t); ok('설치', A.code === 0); ok('아이콘으로 앱 켜기', /Running {2}: yes/.test(A.t)); ok('ffmpeg', /ffmpeg {3}: found/.test(A.t));
 const seen = () => { try { return JSON.parse(fs.readFileSync(path.join(H, 'state.json'), 'utf8')).tries === 0; } catch { return false; } }, port = 5180;
-ok('앱 창이 열려 서버에 연결', await until(seen, 40e3)); await nap(4000); screen('1-앱 창');
+ok('앱 창이 열려 서버에 연결', await until(seen, 40e3)); await nap(4000); screen('1-window');
 const st = await J(`http://127.0.0.1:${port}/api/status?gpt=1`); ok('서버가 ffmpeg 를 찾음', st.ffmpeg);
 // 2) 다시 설치해도 작업은 그대로
 const mark = path.join(H, 'data', 'projects', '한글 작업.json'); fs.writeFileSync(mark, '{"objects":[]}'); const B = await install(); ok('다시 설치', B.code === 0 && fs.existsSync(mark), 'Node 와 작업 유지'); fs.rmSync(mark);
 // 3) 파일 창: 화면에 뜨는지 보고 닫는다. 누르는 것은 자동으로 할 수 없다
-for (const kind of ['open', 'save']) { const p = post(port, 'pick', { kind, name: '새 프로젝트', lang: 'ko' }).catch((e) => ({ error: e.message })), ran = await until(() => spawnSync('/usr/bin/pgrep', ['-x', 'osascript']).status === 0, 8000); await nap(3500); const still = spawnSync('/usr/bin/pgrep', ['-x', 'osascript']).status === 0; screen(`2-파일 창 ${kind}`); spawnSync('/usr/bin/pkill', ['-x', 'osascript']); const r = await p; ok(`파일 창 ${kind}`, ran && still, still ? '' : JSON.stringify(r)); }
+for (const kind of ['open', 'save']) { const p = post(port, 'pick', { kind, name: '새 프로젝트', lang: 'ko' }).catch((e) => ({ error: e.message })), ran = await until(() => spawnSync('/usr/bin/pgrep', ['-x', 'osascript']).status === 0, 8000); await nap(3500); const still = spawnSync('/usr/bin/pgrep', ['-x', 'osascript']).status === 0; screen(`2-dialog-${kind}`); spawnSync('/usr/bin/pkill', ['-x', 'osascript']); const r = await p; ok(`파일 창 ${kind}`, ran && still, still ? '' : JSON.stringify(r)); }
 // 4) AI 도구 설치. 로그인은 사람이 해야 해서 하지 않는다
 for (const w of ['claude', 'codex', 'agy']) { const t = Date.now(), r = await post(port, 'link', { who: w, step: 'install' }).catch((e) => ({ error: e.message })); ok(`${w} 설치`, !r.error, r.error || ((Date.now() - t) / 1000).toFixed(0) + '초'); }
 const s2 = await J(`http://127.0.0.1:${port}/api/status?gpt=1`); for (const w of ['claude', 'codex', 'agy']) ok(`${w} 를 앱이 찾음`, s2[w].found && !s2[w].login, s2[w].bin?.replace(os.homedir(), '~'));
@@ -43,7 +43,7 @@ try {
   const send = (method, params = {}) => new Promise((r) => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })); }), ev = async (expression) => { const m = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true }), r = m.result; if (!r || r.exceptionDetails) throw new Error(r?.exceptionDetails?.exception?.description || JSON.stringify(m)); return r.result.value; };
   const shot = async (n) => { const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(OUT, n + '.png'), Buffer.from(r.result.data, 'base64')); };
   await send('Runtime.enable'); await send('Page.enable'); await send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false }); await send('Page.navigate', { url: 'http://localhost:5250/' });
-  ok('화면 그리기', await until(() => ev(`document.querySelectorAll('#view canvas').length > 0 && document.querySelector('#top').children.length > 5`))); await nap(4000); await shot('3-화면');
+  ok('화면 그리기', await until(() => ev(`document.querySelectorAll('#view canvas').length > 0 && document.querySelector('#top').children.length > 5`))); await nap(4000); await shot('3-screen');
   info('그래픽', await ev(`(()=>{const g=document.createElement('canvas').getContext('webgl2'),x=g?.getExtension('WEBGL_debug_renderer_info');return g?g.getParameter(x?x.UNMASKED_RENDERER_WEBGL:g.RENDERER):'webgl2 없음'})()`));
   const tips = await ev(`[...document.querySelectorAll('[data-tip]')].map(e=>e.dataset.tip).join('\\n')`); ok('단축키를 맥 이름으로 표시', /Cmd\+S/.test(tips) && !/\bCtrl\b|\bAlt\b/.test(tips)); ok('음성 포함 버튼 숨김', !(await ev(`document.body.innerText.includes('음성 포함')`)));
   await ev(`(async()=>{window.S=await import('/js/state.js');window.n0=S.app.project.objects.length;return 1})()`); const press = async (k, code, mod) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, code, modifiers: mod, windowsVirtualKeyCode: k.toUpperCase().charCodeAt(0) }); await nap(300); };

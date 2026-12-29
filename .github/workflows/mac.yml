@@ -25,6 +25,8 @@ jobs:
         with:
           node-version: 26.13.1
       - run: npm ci
+      # 시험용 맥의 크롬은 한 번도 켠 적이 없어 확인 창에서 멈춘다. 이 임시 맥에서만 미리 확인해 둔다
+      - run: sudo xattr -dr com.apple.quarantine "/Applications/Google Chrome.app"
       - run: node --no-warnings tools/test.mjs
       - run: node tools/mac-check.mjs out ${{ inputs.live && 'https://github.com/vegitaprince/previz-studio/releases/download/mac-beta/' || '' }}
       - uses: actions/upload-artifact@v4

@@ -304,9 +304,9 @@ function openWindow() { // 주소창 없는 전용 창. 크롬이 있으면 크�
 async function main() {
   if (!APP) { await listen(PORT); console.log(`Moo-Previz: http://localhost:${PORT}`); return; }
   const take = +process.env.PREVIZ_TAKE; delete process.env.PREVIZ_TAKE; if (HOME) { setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 6 * 3600e3); }
-  if (take) { PORT = take; for (let i = 0; i < 40; i++) try { await listen(PORT); setTimeout(() => seen || process.exit(1), 90e3); return; } catch { await new Promise((r) => setTimeout(r, 250)); } PORT = +(process.env.PORT || 5180); } // 업데이트 뒤 다시 켜기: 열려 있던 창이 같은 주소로 돌아온다
+  if (take) { PORT = take; for (let i = 0; i < 40; i++) try { await listen(PORT); setTimeout(() => seen || process.exit(1), MAC ? 300e3 : 90e3); return; } catch { await new Promise((r) => setTimeout(r, 250)); } PORT = +(process.env.PORT || 5180); } // 업데이트 뒤 다시 켜기: 열려 있던 창이 같은 주소로 돌아온다
   for (let i = 0; i < 10; i++, PORT++) { // 같은 작업 폴더로 이미 켜져 있으면 그 서버에 창만 연다. 다른 프로그램이 쓰는 번호면 다음 번호로
-    try { await listen(PORT); openWindow(); setTimeout(() => seen || process.exit(1), 90e3); return; } catch (e) { if (e.code !== 'EADDRINUSE') throw e; const j = await hello(PORT); if (j?.app === 'previz-studio' && path.resolve(j.data) === path.resolve(DATA)) { openWindow(); setState((s) => (s.tries = 0)); setTimeout(() => process.exit(0), 500); return; } }
+    try { await listen(PORT); openWindow(); setTimeout(() => seen || process.exit(1), MAC ? 300e3 : 90e3); return; } catch (e) { if (e.code !== 'EADDRINUSE') throw e; const j = await hello(PORT); if (j?.app === 'previz-studio' && path.resolve(j.data) === path.resolve(DATA)) { openWindow(); setState((s) => (s.tries = 0)); setTimeout(() => process.exit(0), 500); return; } }
   }
   throw new Error('빈 포트를 찾지 못했습니다.');
 }
