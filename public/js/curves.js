@@ -23,7 +23,7 @@ export function buildTracks() {
   for (const k of keys) {
     const b = document.createElement('button'); b.className = 'trk' + (shown.has(k) ? ' on' : '') + (e.tracks[k] ? '' : ' empty');
     b.innerHTML = `<i style="background:${colOf(k)}"></i>${P[k]?.l || k}<em>${e.tracks[k]?.length || ''}</em>`; b.title = _t('클릭: 이 커브만 보기 · Ctrl+클릭: 추가 · 더블클릭: 같은 그룹 전체');
-    b.onclick = (ev) => { if (ev.ctrlKey || ev.shiftKey) { shown.has(k) ? shown.delete(k) : shown.add(k); } else shown = new Set([k]); buildTracks(); app.dirty = true; };
+    b.onclick = (ev) => { if (ev.ctrlKey || ev.metaKey || ev.shiftKey) { shown.has(k) ? shown.delete(k) : shown.add(k); } else shown = new Set([k]); buildTracks(); app.dirty = true; };
     b.ondblclick = () => { shown = new Set(keys.filter((q) => q.split('.')[0] === k.split('.')[0])); buildTracks(); frameKeys(false); }; list.append(b);
   }
 }
@@ -40,7 +40,7 @@ function dopeList() {
   const box = document.createElement('div'); box.className = 'dl'; rows().forEach((r) => {
     const b = document.createElement('div'); b.className = 'dr' + (r.head ? ' head' : r.group ? ' grp' : '') + (r.sel ? ' sel' : '') + (r.ks.length ? '' : ' none0'); const tw = document.createElement('button'); tw.type = 'button'; tw.className = 'ib'; if (r.head ? r.ks.length : r.group) { tw.append(icon(r.open ? 'down' : 'right', 13)); tw.setAttribute('aria-label', _t('펼치기·접기')); tw.onclick = (ev) => { ev.stopPropagation(); const id = r.head ? r.e.id : r.id; closed.has(id) ? closed.delete(id) : closed.add(id); buildTracks(); app.dirty = true; }; } else tw.className = 'ib none';
     const nm = document.createElement('span'); nm.textContent = r.label; const n = document.createElement('em'); n.textContent = new Set(r.ks.map((k) => k.t.toFixed(3))).size || ''; const c = document.createElement('i'); if (r.k && !r.group) c.style.background = colOf(r.k); else c.className = 'none'; b.append(tw, c, nm, n);
-    b.onclick = (ev) => { if (r.head && r.e !== entity()) { select(r.e.id, 'set', { pin: true }); return; } if (!ev.shiftKey && !ev.ctrlKey) ks.clear(); r.ks.forEach((k) => ks.add(k)); emit('keysel'); app.dirty = true; }; box.append(b);
+    b.onclick = (ev) => { if (r.head && r.e !== entity()) { select(r.e.id, 'set', { pin: true }); return; } if (!ev.shiftKey && !ev.ctrlKey && !ev.metaKey) ks.clear(); r.ks.forEach((k) => ks.add(k)); emit('keysel'); app.dirty = true; }; box.append(b);
   }); list.append(box); scrollY = clamp(scrollY, 0, maxScroll()); box.style.transform = `translateY(${-scrollY}px)`;
 }
 const maxScroll = () => Math.max(0, rows().length * ROW - (H - RUL) + 12);
@@ -111,12 +111,12 @@ cv.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   if (y < RUL) { app.playing = false; drag = { kind: 'scrub' }; setSceneT(snap(T(x))); return; }
   const h = hitHandle(x, y); if (h) { drag = { kind: 'handle', ...h }; return; }
-  if (e.ctrlKey && app.tab === 'curve') { // Ctrl+클릭: 커브 위에 키 추가
+  if ((e.ctrlKey || e.metaKey) && app.tab === 'curve') { // Ctrl+클릭: 커브 위에 키 추가
     let best = null; for (const q of vis()) { const d = Math.abs(Y(evalTrack(q.tr, T(x))) - y); if (!best || d < best.d) best = { ...q, d }; }
     if (best && best.d < 14) { const t = snap(T(x)); setKey(best.e, best.k, t, evalTrack(best.tr, t)); ks.clear(); ks.add(best.tr.find((k) => Math.abs(k.t - t) < 0.004)); commit(); emit('keysel'); } return;
   }
   const q = hitKey(x, y);
-  if (e.ctrlKey && app.tab === 'dope' && q?.row?.k && !q.keys) { const t = Math.max(0, snap(T(x))), { e: o, k } = q.row; setKey(o, k, t, val(o, k, t)); ks.clear(); ks.add(o.tracks[k].find((z) => Math.abs(z.t - t) < 0.004)); commit(true); emit('keysel'); return; } // Ctrl+클릭: 그 축에 키 추가
+  if ((e.ctrlKey || e.metaKey) && app.tab === 'dope' && q?.row?.k && !q.keys) { const t = Math.max(0, snap(T(x))), { e: o, k } = q.row; setKey(o, k, t, val(o, k, t)); ks.clear(); ks.add(o.tracks[k].find((z) => Math.abs(z.t - t) < 0.004)); commit(true); emit('keysel'); return; } // Ctrl+클릭: 그 축에 키 추가
   if (q?.end || q?.bar) { // 얇은 선: 가운데를 끌면 전체 이동, 양 끝 괄호를 끌면 길이 조절
     if (e.shiftKey && q.bar) q.row.ks.forEach((k) => ks.add(k)); else if (!q.row.ks.every((k) => ks.has(k))) { ks.clear(); q.row.ks.forEach((k) => ks.add(k)); }
     if (q.bar) drag = { kind: 'keys', x, y, t: T(x), v: 0, base: [...ks].map((k) => ({ k, t: k.t, v: k.v })), moved: false }; else { const base = q.row.ks.map((k) => ({ k, t: k.t, lx: k.lx, rx: k.rx })), ts = [...new Set(base.map((b) => +b.t.toFixed(4)))].sort((a, b) => a - b); let gap = 1e9; for (let i = 1; i < ts.length; i++) gap = Math.min(gap, ts[i] - ts[i - 1]); drag = { kind: 'stretch', end: q.end, x, base, a: q.span[0], b: q.span[1], min: Math.min(1, 1 / app.project.fps / gap), moved: false }; } emit('keysel'); return;

@@ -14,7 +14,7 @@ export const store = { get: (k, d) => { try { const v = localStorage.getItem('pr
 export function tip(e, text) { e.dataset.tip = text; if (!e.textContent.trim()) e.setAttribute('aria-label', text.split('|')[0]); return e; }
 const tipEl = h('div', { id: 'tip', role: 'tooltip', hidden: true }); document.body.append(tipEl); let tipT = 0, tipFor = null, tipLast = 0;
 export function hideTip() { clearTimeout(tipT); if (!tipEl.hidden) tipLast = performance.now(); tipEl.hidden = true; tipFor = null; }
-const KEY = /^([A-Z?]|F\d+|Delete|(Ctrl|Shift|Alt)(\+\w+)+)$/; // 도움말에서는 단축키만 덧붙인다. 나머지 요령은 설명 글에 있다
+const KEY = /^([A-Z?]|F\d+|Delete|(Ctrl|Shift|Alt|Cmd|Option)(\+\w+)+)$/; // 도움말에서는 단축키만 덧붙인다. 나머지 요령은 설명 글에 있다
 function showTip(e, y) {
   const [a, b] = (e.dataset.tip || '').split('|'), H = helpFor(e), rich = e.tipBody?.(); tipEl.className = (rich || H ? 'rich' : '') + (H ? ' more' : ''); ($('#dlg').open ? $('#dlg') : document.body).append(tipEl);
   tipEl.replaceChildren(...(H ? [...(rich || [h('b', {}, H.title, KEY.test(b) ? h('kbd', {}, b) : null)]), h('p', {}, H.body)] : rich || [a, ...(b ? [h('kbd', {}, b)] : [])])); tipEl.hidden = false; const r = e.getBoundingClientRect(), t = tipEl.getBoundingClientRect();

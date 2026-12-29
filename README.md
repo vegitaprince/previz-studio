@@ -18,6 +18,16 @@ irm https://raw.githubusercontent.com/vegitaprince/previz-studio/main/install.ps
 
 윈도우 10(1809) 이상 64비트에서 됩니다. 화면은 크롬이나 엣지로 띄웁니다.
 
+### 맥 (베타)
+
+macOS 13.5 이상에서 됩니다. AI에 위의 한 줄을 똑같이 붙여 넣거나, 터미널에서 아래 명령을 실행하세요.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/vegitaprince/previz-studio/main/install-mac.sh | bash
+```
+
+자동 시험만 거친 시험판입니다. 대사 음성을 영상에 넣어 출력하는 기능은 아직 없습니다. 문제가 있으면 [Issues](https://github.com/vegitaprince/previz-studio/issues)에 알려 주세요.
+
 ## 할 수 있는 일
 
 - 프롬프트로 여러 컷의 3D 프리비즈 만들기, 원하는 컷만 말로 다시 연출하기
@@ -30,7 +40,7 @@ irm https://raw.githubusercontent.com/vegitaprince/previz-studio/main/install.ps
 ## 알아둘 점
 
 - **AI 연출**은 내 Claude, ChatGPT, Google 계정으로 Claude Code, Codex, Antigravity를 거쳐 씁니다. 설치와 로그인은 앱의 버튼으로 할 수 있습니다. 연출을 시키거나 프롬프트를 고쳐 쓸 때 입력한 글과 씬 정보가 고른 AI로 전송됩니다.
-- **프로젝트**는 내 PC의 `Moo-Previz\data` 폴더에만 저장됩니다.
+- **프로젝트**는 내 컴퓨터의 `Moo-Previz` 폴더 안 `data`에만 저장됩니다.
 - **자동 업데이트**: 앱을 켜면 이 저장소에 새 버전이 있는지 확인해 받아 두고, 다음에 켤 때 적용합니다. 새 버전이 켜지지 않으면 이전 버전으로 돌아갑니다.
 - **음성 입력**을 켜면 말한 내용이 브라우저의 온라인 음성 인식 서비스로 전송됩니다.
 
